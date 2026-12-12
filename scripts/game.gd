@@ -32,6 +32,7 @@ static var quick_start := false
 const SAVE_PATH := "user://kustskate.cfg"
 const INK := Color(0.10, 0.20, 0.32)          # mörk havsblå text
 const CREAM := Color(1.0, 0.97, 0.90)
+const WARM_TIP := Color(1.0, 0.86, 0.62)
 const HAZE := Color(1.0, 0.93, 0.80)          # varmt gyllene dis för toningarna
 
 const Course := preload("res://scripts/course.gd")
@@ -104,6 +105,7 @@ func _start_warmup() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var w: Node = WARMUP.new()
+	w.process_mode = Node.PROCESS_MODE_ALWAYS    # fortsätter bakom "Vrid telefonen"-rutan
 	add_child(w)
 	w.start(get_parent(), _camera)
 
@@ -454,6 +456,13 @@ func _build_ui() -> void:
 	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
 	menu_box.add_child(_spacer(18))
 	menu_box.add_child(hint)
+	# iPhone/iPad: Safari ger inte webbsidor helskärm – men från hemskärmen får spelet hela skärmen.
+	if OS.has_feature("web_ios") and not _ios_standalone():
+		var tip := _label("Tips: Dela → Lägg till på hemskärmen ger spelet hela skärmen", 16, Color(WARM_TIP, 0.95))
+		tip.label_settings.shadow_size = 5
+		tip.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
+		menu_box.add_child(_spacer(10))
+		menu_box.add_child(tip)
 	add_child(_menu)
 	if PLATFORM.is_mobile():
 		var tb_layer := CanvasLayer.new()
@@ -463,6 +472,14 @@ func _build_ui() -> void:
 		_touch_buttons.visible = false
 		tb_layer.add_child(_touch_buttons)
 		add_child(tb_layer)
+		# Telefonen på höjden: be om liggande läge och pausa tills dess.
+		var rot_layer := CanvasLayer.new()
+		rot_layer.layer = 100
+		rot_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		var rot := preload("res://scripts/rotate_prompt.gd").new()
+		rot.font = _font
+		rot_layer.add_child(rot)
+		add_child(rot_layer)
 
 	# --- Trick-namn som poppar upp en kort stund
 	_trick_label = _label("", 44, CREAM)
@@ -557,6 +574,11 @@ func _column(parent: Control, center_y: float) -> VBoxContainer:
 	v.add_theme_constant_override("separation", 0)
 	parent.add_child(v)
 	return v
+
+
+## Startat från iPhonens hemskärm (då finns ingen adressrad att bli av med)?
+static func _ios_standalone() -> bool:
+	return bool(JavaScriptBridge.eval("window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches", true))
 
 
 func _label(text: String, size: int, color: Color) -> Label:

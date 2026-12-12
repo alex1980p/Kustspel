@@ -29,6 +29,7 @@ func start(scene: Node, game_camera: Camera3D) -> void:
 	# som ett pyttelitet rutnät precis framför kameran: några pixlar stort under startskärmen.
 	_vp = SubViewport.new()      # (bara som "igång"-flagga)
 	_rig = Node3D.new()
+	_rig.process_mode = Node.PROCESS_MODE_ALWAYS    # partiklarna sprutar även när spelet är pausat
 	_rig.position = Vector3(0.0, 0.0, -0.3)
 	_rig.scale = Vector3.ONE * 0.004
 	game_camera.add_child(_rig)
