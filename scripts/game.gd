@@ -66,6 +66,7 @@ var _over: Control
 var _distance_label: Label
 var _best_label: Label
 var _start_button: Button
+var _warmup: Node              # shader-uppvärmningen (webben) – startknappen väntar in den
 var _again_button: Button
 var _font: SystemFont
 var _t := 0.0
@@ -107,6 +108,7 @@ func _start_warmup() -> void:
 	var w: Node = WARMUP.new()
 	w.process_mode = Node.PROCESS_MODE_ALWAYS    # fortsätter bakom "Vrid telefonen"-rutan
 	add_child(w)
+	_warmup = w
 	w.start(get_parent(), _camera)
 
 
@@ -163,6 +165,9 @@ func _process(delta: float) -> void:
 	# Knappen andas lite på startskärmen.
 	if _menu.visible:
 		_start_button.modulate.a = 0.82 + 0.18 * sin(_t * 2.2)
+		var warming := _is_warming()
+		_start_button.disabled = warming
+		_start_button.text = "Förbereder …" if warming else "Tryck för att åka"
 	_update_combo(delta)
 	if _touch_buttons:
 		_touch_buttons.visible = state == State.PLAYING
@@ -193,12 +198,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## "Tryck för att åka": kameran glider ner bakom åkaren som sparkar iväg.
 func start() -> void:
-	if state != State.MENU:
+	if state != State.MENU or _is_warming():
 		return
 	var tw := create_tween()
 	tw.tween_property(_menu, "modulate:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func(): _menu.visible = false)
 	_begin(false)
+
+
+## Shaders kompileras fortfarande (startar man då hackar första åket på mobilen).
+func _is_warming() -> bool:
+	return _warmup != null and is_instance_valid(_warmup)
 
 
 func _begin(instant: bool) -> void:
@@ -472,6 +482,8 @@ func _build_ui() -> void:
 		_touch_buttons.visible = false
 		tb_layer.add_child(_touch_buttons)
 		add_child(tb_layer)
+		# Sänker grafiken stegvis om telefonen inte hinner med (sparas till nästa gång).
+		add_child(preload("res://scripts/perf_governor.gd").new())
 		# Telefonen på höjden: be om liggande läge och pausa tills dess.
 		var rot_layer := CanvasLayer.new()
 		rot_layer.layer = 100
@@ -610,12 +622,14 @@ func _pill_button(text: String) -> Button:
 	b.add_theme_font_size_override("font_size", 28)
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(st, INK)
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.55))
 	var normal := _pill(Color(CREAM, 0.88))
 	var hover := _pill(Color(1.0, 1.0, 1.0, 0.97))
 	var pressed := _pill(Color(1.0, 0.90, 0.72, 0.97))
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", _pill(Color(CREAM, 0.6)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pivot_offset = b.custom_minimum_size * 0.5
 	b.mouse_entered.connect(func(): create_tween().tween_property(b, "scale", Vector2.ONE * 1.04, 0.15))

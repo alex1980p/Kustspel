@@ -5,8 +5,20 @@ extends RefCounted
 ## Testa mobilläget på datorn med:  godot --path . -- --mobile
 
 
+static var _mobile := -1
+
+
 static func is_mobile() -> bool:
+	if _mobile < 0:
+		_mobile = 1 if _detect_mobile() else 0
+	return _mobile == 1
+
+
+static func _detect_mobile() -> bool:
 	if OS.get_cmdline_user_args().has("--mobile"):
+		return true
+	# Webben: ?mobile i adressen ger mobilläget även i en datorwebbläsare (för att testa).
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('mobile') >= 0", true)):
 		return true
 	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
@@ -42,13 +54,22 @@ static func apply(scene: Node) -> void:
 		env.ssil_enabled = false
 
 
+static var _quality := 1.0
+
+
+## Mobil: 3D-upplösningen gånger q (perf_governor.gd sänker den om telefonen inte hinner).
+static func set_quality(win: Window, q: float) -> void:
+	_quality = q
+	_fit_ui(win)
+
+
 ## Gränssnittet är ritat för 1280×720. På en stående skärm skalas det efter bredden
 ## i stället (som 720×1280), annars blir knappar och text pyttesmå.
 static func _fit_ui(win: Window) -> void:
 	var sz := win.size
 	if is_mobile():
 		# Rendera 3D med högst ~0,7 megapixel (en iPhone har ~3 MP); UI:t förblir skarpt.
-		win.scaling_3d_scale = clampf(sqrt(700000.0 / maxf(float(sz.x * sz.y), 1.0)), 0.4, 0.8)
+		win.scaling_3d_scale = clampf(sqrt(700000.0 / maxf(float(sz.x * sz.y), 1.0)), 0.4, 0.8) * _quality
 	if sz.y > sz.x:
 		win.content_scale_size = Vector2i(720, 1280)
 	else:

@@ -16,7 +16,7 @@ var _t := 0.0
 func _ready() -> void:
 	add_to_group("rotate_prompt")
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP     # inga tryck når spelet bakom rutan
 	visible = false
 	get_tree().root.size_changed.connect(_check)
@@ -25,8 +25,6 @@ func _ready() -> void:
 
 func _check() -> void:
 	var sz := get_tree().root.size
-	position = Vector2.ZERO
-	size = get_viewport_rect().size
 	set_portrait(sz.y > sz.x)
 
 
@@ -52,12 +50,13 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var w := size.x
-	var h := size.y
+	var vs := get_viewport_rect().size     # hela skärmen, oavsett när layouten hunnit räknas
+	var w := vs.x
+	var h := vs.y
 	var u := minf(w, h)
 	if u < 1.0:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.94))
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(INK, 0.94))
 	var c := Vector2(w * 0.5, h * 0.40)
 
 	# Telefonen vrids från stående till liggande, väntar, och börjar om.
@@ -94,4 +93,4 @@ func _draw() -> void:
 
 func _text(t: String, y: float, fs: int, col: Color) -> void:
 	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(font, Vector2((size.x - tw) * 0.5, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(font, Vector2((get_viewport_rect().size.x - tw) * 0.5, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
