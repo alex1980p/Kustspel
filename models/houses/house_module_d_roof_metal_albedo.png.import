@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coi7odyfb1eyt"
-path="res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.ctex"
+path.s3tc="res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.s3tc.ctex"
+path.etc2="res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f6084b3519fbf5c2cff8c547dfb09dc2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/houses/house_module_d_roof_metal_albedo.png"
-dest_files=["res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.ctex"]
+dest_files=["res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.s3tc.ctex", "res://.godot/imported/house_module_d_roof_metal_albedo.png-9d293f98c2ad21e8f129c42cb7905c6b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +45,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

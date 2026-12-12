@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djms4iwul2oov"
-path="res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.ctex"
+path.s3tc="res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.s3tc.ctex"
+path.etc2="res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "95a2d553f172cf989d7dc220f1f2ae17"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/character_Tex_Cap.png"
-dest_files=["res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.ctex"]
+dest_files=["res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.s3tc.ctex", "res://.godot/imported/character_Tex_Cap.png-8ccd207f66fff98e5f8b1f232f94b18c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +45,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

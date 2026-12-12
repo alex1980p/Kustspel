@@ -125,6 +125,8 @@ func _ready() -> void:
 	gen.buffer_length = 0.12
 	_grind_player = AudioStreamPlayer.new()
 	_grind_player.stream = gen
+	# Webben spelar annars ljud som färdiga "samples"; en generator måste strömmas.
+	_grind_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	_grind_player.bus = "Sfx"
 	add_child(_grind_player)
 	_grind_player.play()

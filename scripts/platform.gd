@@ -33,7 +33,6 @@ static func apply(scene: Node) -> void:
 		return
 	var vp := scene.get_viewport()
 	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.scaling_3d_scale = 0.75              # rendera 3D i lägre upplösning; UI:t förblir skarpt
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	for sun in scene.find_children("*", "DirectionalLight3D", true, false):
@@ -47,6 +46,9 @@ static func apply(scene: Node) -> void:
 ## i stället (som 720×1280), annars blir knappar och text pyttesmå.
 static func _fit_ui(win: Window) -> void:
 	var sz := win.size
+	if is_mobile():
+		# Rendera 3D med högst ~0,7 megapixel (en iPhone har ~3 MP); UI:t förblir skarpt.
+		win.scaling_3d_scale = clampf(sqrt(700000.0 / maxf(float(sz.x * sz.y), 1.0)), 0.4, 0.8)
 	if sz.y > sz.x:
 		win.content_scale_size = Vector2i(720, 1280)
 	else:
