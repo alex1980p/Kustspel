@@ -117,7 +117,7 @@ func _ready() -> void:
 	_lowpass.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), _lowpass)
 	_wheels = Loop.new(self, load(WHEELS), "Sfx", 0.6)
-	_ocean = Loop.new(self, load(OCEAN), "Ambience", 3.0, randf() * 300.0)
+	_ocean = Loop.new(self, load(OCEAN), "Ambience", 3.0, randf() * 60.0)
 	_music = Loop.new(self, load(MUSIC), "Music", 1.2)
 	_crowd = Loop.new(self, load(CROWD), "Ambience", 1.0)
 	var gen := AudioStreamGenerator.new()
