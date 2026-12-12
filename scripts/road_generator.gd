@@ -40,6 +40,7 @@ var _rock_root: Node3D
 func _ready() -> void:
 	if preload("res://scripts/platform.gd").is_mobile():
 		chunks_ahead = mini(chunks_ahead, 5)
+		grass_budget_usec = 1200    # långsammare processor: mindre bygge per bildruta
 	_chunk_root = Node3D.new()
 	_chunk_root.name = "Chunks"
 	add_child(_chunk_root)
@@ -47,6 +48,9 @@ func _ready() -> void:
 	_rock_root.name = "SeaRocks"
 	add_child(_rock_root)
 	_player.set("road", self)
+	# Första gången mållinjen skapas byggs partikelmaterialen (~10 ms) – gör det här under
+	# laddningen i stället för mitt i åket när bryggan dyker upp.
+	preload("res://scenes/FinishLine.tscn").instantiate().free()
 	_initial = true          # vid start får allt byggas direkt (det syns bakom laddningen)
 	_update_chunks()
 	_initial = false

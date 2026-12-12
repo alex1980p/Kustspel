@@ -139,7 +139,12 @@ func setup(index: int, road_path, start_s: float, defer_grass := false) -> void:
 	_origin = path.pos64(s0)
 	_ensure_materials()
 	if index >= COURSE.LAST_CHUNK:
-		_build_pier()           # sista biten: bryggan med mållinjen och rampen ut över vattnet
+		# Sista biten: bryggan med mållinjen och rampen ut över vattnet.
+		_jobs = [_pier_deck, _pier_posts, _build_ramp, _pier_finish, _pier_boats]
+		if defer_grass:
+			grass_pending = true    # byggs en del per bildruta (annars ett ryck på mobilen)
+		else:
+			_run_jobs()
 		return
 	_village = index >= VILLAGE_CHUNK
 	_aidx = ALLEY.covering(index)
@@ -148,7 +153,10 @@ func setup(index: int, road_path, start_s: float, defer_grass := false) -> void:
 	_vrng.seed = hash(index * 4441 + 9)
 	if defer_grass:
 		_mesh_begin()         # terräng, props och gräs byggs klart i portioner av road_generator
-		_stage = 0
+		for key in SURFACES:
+			_jobs.append(_mesh_surface.bind(key))
+		_jobs.append_array(_props_jobs(index))
+		_jobs.append(_grass_begin.bind(index))
 		grass_pending = true
 		return
 	_build_mesh()
@@ -156,20 +164,21 @@ func setup(index: int, road_path, start_s: float, defer_grass := false) -> void:
 	_build_grass(index)
 
 
-var _stage := 0
+## Uppskjutna byggdelar, en per bildruta: terrängytorna, husen och sakerna i små portioner.
+## Varje del tar bara någon millisekund, så att en långsam mobil aldrig hinner rycka till.
+var _jobs: Array[Callable] = []
 
 
-## Ett steg av det uppskjutna bygget: först husen och sakerna (en egen bildruta), sedan gräset
-## inom tidsbudgeten. Returnerar true när vägbiten är helt klar.
+func _run_jobs() -> void:
+	while not _jobs.is_empty():
+		_jobs.pop_front().call()
+
+
+## Ett steg av det uppskjutna bygget: först en byggdel per bildruta, sedan gräset inom
+## tidsbudgeten. Returnerar true när vägbiten är helt klar.
 func build_step(deadline: int) -> bool:
-	if _stage < SURFACES.size():       # en terrängyta per bildruta
-		_mesh_surface(SURFACES[_stage])
-		_stage += 1
-		return false
-	if _stage == SURFACES.size():
-		_build_props(_index)
-		_grass_begin(_index)
-		_stage += 1
+	if not _jobs.is_empty():
+		_jobs.pop_front().call()
 		return false
 	return grass_step(deadline)
 
@@ -502,8 +511,28 @@ func grass_step(deadline: int) -> bool:
 
 
 func _build_props(index: int) -> void:
+	_jobs = _props_jobs(index)
+	_run_jobs()
+
+
+var _p_rng := RandomNumberGenerator.new()
+
+
+## Husen och sakerna längs vägbiten, uppdelade i portioner (samma slumpordning som i ett svep).
+func _props_jobs(index: int) -> Array[Callable]:
+	var out: Array[Callable] = [_props_edge.bind(index), _props_houses.bind(0), _props_houses.bind(1), _props_trees]
+	if _village:
+		out.append_array([_build_village, _build_village_harbour])
+	if _alley:
+		out.append_array([_build_alley, _build_alley_decor])
+	out.append(_props_finish)
+	return out
+
+
+## Elstolpar, räcken och blombuskar längs muren.
+func _props_edge(index: int) -> void:
 	ENV.ensure()
-	var rng := RandomNumberGenerator.new()
+	var rng := _p_rng
 	rng.seed = hash(index * 7919 + 17)
 	var L := CHUNK_LENGTH
 
@@ -532,22 +561,33 @@ func _build_props(index: int) -> void:
 			_place_bush(_sample(bs + rng.randf_range(-0.5, 0.5), lat2, -0.3), rng, bs, keep)
 		bs += rng.randf_range(1.1, 2.2)
 
+
+## Kusthus: row 0 närmast vägen, row 1 högre upp i sluttningen.
+func _props_houses(row: int) -> void:
+	var rng := _p_rng
 	# Kusthus längs höger vägkant i små grupper med trädgårdar emellan: höga trähus,
 	# låga plåtskjul och färgglada radhus om vartannat, på olika höjd och avstånd.
 	if _village:
 		# Byn: tät rad av färgglada butikshus mot gatan, med skyltar och parkerade bilar.
-		_place_houses(rng, ROAD_HALF + SIDEWALK_W + 0.1, Vector2(0.0, 0.5), 1.0,
-				{"shack": 0.05, "wood": 0.25, "town": 0.7})
-		_place_houses(rng, ROAD_HALF + SIDEWALK_W + 10.0, Vector2(0.0, 4.0), 0.8,
-				{"shack": 0.15, "wood": 0.3, "town": 0.55})
-	else:
+		if row == 0:
+			_place_houses(rng, ROAD_HALF + SIDEWALK_W + 0.1, Vector2(0.0, 0.5), 1.0,
+					{"shack": 0.05, "wood": 0.25, "town": 0.7})
+		else:
+			_place_houses(rng, ROAD_HALF + SIDEWALK_W + 10.0, Vector2(0.0, 4.0), 0.8,
+					{"shack": 0.15, "wood": 0.3, "town": 0.55})
+	elif row == 0:
 		_place_houses(rng, ROAD_HALF + SIDEWALK_W + 0.1, Vector2(0.0, 1.4), 1.0,
 				{"shack": 0.4, "wood": 0.32, "town": 0.28})
+	else:
 		# Glesare hus högre upp i sluttningen.
 		_place_houses(rng, ROAD_HALF + SIDEWALK_W + (13.9 if _alley else 11.0), Vector2(0.0, 6.0), 0.55 if not _alley else 0.9,
 				{"shack": 0.45, "wood": 0.2, "town": 0.35})
 
-	# Träd och palmer högre upp i sluttningen.
+
+## Träd och palmer högre upp i sluttningen.
+func _props_trees() -> void:
+	var rng := _p_rng
+	var L := CHUNK_LENGTH
 	for i in rng.randi_range(4, 8):
 		var s := s0 + rng.randf_range(0.0, L)
 		var lat := ROAD_HALF + SIDEWALK_W + rng.randf_range(24.0, 70.0)
@@ -560,10 +600,8 @@ func _build_props(index: int) -> void:
 		t.scale = Vector3.ONE * rng.randf_range(0.9, 1.5)
 		_props.add_child(t)
 
-	if _village:
-		_build_village()
-	if _alley:
-		_build_alley()
+
+func _props_finish() -> void:
 	_flush_bushes()
 	if PLATFORM.is_mobile():
 		_mobile_trim()
@@ -868,6 +906,10 @@ func _build_village() -> void:
 			g.transform = Transform3D(Basis(fwd, Vector3.UP, right), _sample(cs, ROAD_HALF + 0.45, SIDEWALK_H))
 			g.set("reach", 6.5)
 		_props.add_child(g)
+
+
+## Båtar i hamnen och vimpelgirlanger över gatan.
+func _build_village_harbour() -> void:
 	# Båtar i hamnen nedanför stenmuren.
 	var depth_mid: float = path.sea_depth(s0 + CHUNK_LENGTH * 0.5)
 	if depth_mid < 17.0:
@@ -996,10 +1038,13 @@ func _place_bunting(s: float) -> void:
 
 ## Sista vägbiten: en träbrygga ut i hamnen med mållinjen, publik och en ramp längst ut
 ## som kastar ut åkaren över vattnet. Ett stenkajkrön där vägen tar slut.
-func _build_pier() -> void:
+const PIER_HALF := 3.8
+
+
+## Bryggans plankdäck.
+func _pier_deck() -> void:
 	VILLAGE.ensure()
-	var half := 3.8
-	var water := -COURSE.PIER_H
+	var half := PIER_HALF
 	var plank_w := 0.3
 	var count := int((COURSE.END_S - COURSE.PIER_S) / plank_w)
 	# Plankorna (en MultiMesh, lite olika nyans per planka).
@@ -1023,6 +1068,12 @@ func _build_pier() -> void:
 		mm.set_instance_transform(i, Transform3D(_road_basis(s), _sample(s, r.randf_range(-0.05, 0.05), -0.04)))
 		var v := r.randf_range(0.86, 1.08)
 		mm.set_instance_color(i, Color(v, v * r.randf_range(0.97, 1.02), v * r.randf_range(0.94, 1.0)))
+
+
+## Bärlinor, pålar, pollare och kajkrönet.
+func _pier_posts() -> void:
+	var half := PIER_HALF
+	var water := -COURSE.PIER_H
 	# Bärlinor längs kanterna och pålar ner i vattnet.
 	var mid := (COURSE.PIER_S + COURSE.END_S) * 0.5
 	var length := COURSE.END_S - COURSE.PIER_S
@@ -1044,13 +1095,19 @@ func _build_pier() -> void:
 	var qw := e + h0 + 8.6
 	var qh := -water + 3.0
 	_box(Vector3(qw, qh, 1.2), Transform3D(_road_basis(COURSE.PIER_S), _sample(COURSE.PIER_S - 0.6, (h0 + 8.6 - e) * 0.5, -qh * 0.5 - 0.02)), _mats["wall"])
-	# Rampen: en kil i bryggans fulla bredd, målad i rött och vitt.
-	_build_ramp()
+
+
+func _pier_finish() -> void:
 	# Mållinjen med publik, konfetti och plask (FinishLine.tscn).
 	var fin: Node3D = FINISH.instantiate()
 	fin.transform = Transform3D(_road_basis(COURSE.FINISH_S), _sample(COURSE.FINISH_S, 0.0, 0.0))
 	_props.add_child(fin)
-	# Förtöjda båtar längs bryggan.
+
+
+## Förtöjda båtar längs bryggan.
+func _pier_boats() -> void:
+	var half := PIER_HALF
+	var water := -COURSE.PIER_H
 	_vrng.seed = 4242
 	for i in 5:
 		var bs := COURSE.PIER_S + 4.0 + i * 9.0 + _vrng.randf_range(-1.5, 1.5)
@@ -1187,6 +1244,9 @@ func _build_alley() -> void:
 	mi.mesh = mesh
 	add_child(mi)
 
+
+## Grändens skylt, ljusslingor, tvättlinor, krukor och katter.
+func _build_alley_decor() -> void:
 	if _index == _aidx:
 		_place_alley_sign()
 	_place_alley_lights()

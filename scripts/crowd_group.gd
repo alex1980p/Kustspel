@@ -70,8 +70,14 @@ func _ready() -> void:
 	_set_animating(false)
 
 
+## Åskådarna skapas två per bildruta: en hel publik på en gång ger ett ryck på mobilen.
+## (Grupperna dyker upp långt framför spelaren, så det syns inte att de fylls på.)
 func _spawn(rng: RandomNumberGenerator) -> void:
 	for i in count:
+		if i > 0 and i % 2 == 0:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
 		var sp := LIB.make_spectator(rng)
 		var u := (i + rng.randf_range(0.2, 0.8)) / count
 		sp.position = Vector3((u - 0.5) * length, 0.0, rng.randf_range(0.0, depth))
@@ -81,6 +87,7 @@ func _spawn(rng: RandomNumberGenerator) -> void:
 		ap.speed_scale = rng.randf_range(0.85, 1.15)
 		_spectators.append(ap)
 		_idle(ap, rng.randf())
+		ap.active = _anim_on
 
 
 ## Vila: de flesta tittar sig omkring, några klappar takten.

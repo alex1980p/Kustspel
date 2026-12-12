@@ -170,10 +170,13 @@ func _place_ahead(ps: float) -> void:
 	while _next_s < ps + 230.0:
 		_place_main(_next_s)
 		_next_s += _rng.randf_range(spacing.x, spacing.y)
+	# Grändens hinder läggs ut ett per bildruta (alla på en gång ger ett ryck på mobilen).
 	for idx in ALLEY.indices():
-		if not _alleys_done.has(idx) and ps > ALLEY.start_s(idx) - 160.0:
-			_alleys_done[idx] = true
-			_place_alley(idx)
+		var part: int = _alleys_done.get(idx, 0)
+		if part < 3 and ps > ALLEY.start_s(idx) - 160.0:
+			_alleys_done[idx] = part + 1
+			_place_alley(idx, part)
+			break
 	_cull(_puddles, ps)
 	_cull(_ramps, ps)
 
@@ -356,17 +359,21 @@ func _splash_at(s: float, lat: float, strength := 1.0) -> void:
 
 # ---------------------------------------------------------------- gränderna: pöl och ramper
 
-func _place_alley(idx: int) -> void:
+## Del 0: en pöl i svängen in, på ena halvan. Del 1: en liten låda i svängen in. Del 2: en
+## hoppramp eller ett gap i svängen ut efter kullen (landningen hinner före utfarten).
+## Kullen i mitten är grändens egen.
+func _place_alley(idx: int, part: int) -> void:
 	var base := float(idx) * ALLEY.CHUNK
-	var side := 1.0 if _rng.randf() < 0.5 else -1.0
-	# En pöl i svängen in, på ena halvan.
-	var ps_ := base + _rng.randf_range(27.0, 31.0)
-	_puddles.append(_new_puddle(ps_, ALLEY.center(idx, ps_) + side * 0.95, ALLEY.center_slope(idx, ps_),
-			_rng.randf_range(1.2, 1.6), 0.7, idx))
-	# En liten låda i svängen in, och en hoppramp eller ett gap i svängen ut efter kullen
-	# (landningen hinner före utfarten). Kullen i mitten är grändens egen.
-	_ramps.append(_new_ramp(base + _rng.randf_range(14.0, 17.0), "funbox", idx, true))
-	_ramps.append(_new_ramp(base + _rng.randf_range(85.0, 87.0), "kicker" if _rng.randf() < 0.6 else "gap", idx, true))
+	match part:
+		0:
+			var side := 1.0 if _rng.randf() < 0.5 else -1.0
+			var ps_ := base + _rng.randf_range(27.0, 31.0)
+			_puddles.append(_new_puddle(ps_, ALLEY.center(idx, ps_) + side * 0.95, ALLEY.center_slope(idx, ps_),
+					_rng.randf_range(1.2, 1.6), 0.7, idx))
+		1:
+			_ramps.append(_new_ramp(base + _rng.randf_range(14.0, 17.0), "funbox", idx, true))
+		_:
+			_ramps.append(_new_ramp(base + _rng.randf_range(85.0, 87.0), "kicker" if _rng.randf() < 0.6 else "gap", idx, true))
 
 
 # ---------------------------------------------------------------- ramper och lådor
