@@ -30,7 +30,8 @@ extends CharacterBody3D
 @export var lean_smoothing := 6.0
 @export var rider_smoothing := 4.0      ## Kroppens krängning följer lite efter brädan (mjukare).
 @export var curve_lean := 0.12          ## Hur mycket vägens egna kurvor får åkaren att luta (carving).
-@export var crash_side_speed := 1.8     ## Sidfart (m/s) mot muren/trottoarkanten som räknas som krock.
+@export var crash_side_speed := 1.8     ## Sidfart (m/s) mot muren/trottoarkanten som räknas som krock i toppfart.
+@export var safe_edge_speed := 12.0     ## Under den här farten (m/s) skrapar man bara längs kanten, ingen vurpa.
 @export var crash_slowdown := 1.3       ## Hur snabbt farten mjuknar av efter en krock.
 @export_group("Tuck")
 @export var tuck_speed := 23.0          ## Fart som tuck rullar upp mot nedför (m/s).
@@ -701,7 +702,10 @@ func _physics_process(delta: float) -> void:
 	if alley_idx < 0 and absf(lateral) > limit and grind == "" and air_height <= 0.0 and not returning \
 			and distance < COURSE.PIER_S - 2.0:
 		var into_edge := side_vel * signf(lateral)        # >0 = på väg in i kanten
-		var threshold := crash_side_speed
+		# Långsamt: kanten tar bara emot. Snabbare: allt mindre sidfart in i kanten räcker för en vurpa
+		# (fullt styrutslag ger en vurpa först en bit över safe_edge_speed).
+		var fast := inverse_lerp(safe_edge_speed, max_speed, forward_speed)
+		var threshold := INF if fast <= 0.0 else lerpf(max_side_speed * 1.05, crash_side_speed, clampf(fast, 0.0, 1.0))
 		if tucking and forward_speed > max_speed * 0.9:
 			threshold = tuck_crash_side_speed            # i full tuck räcker en lätt glidning in i kanten
 		if crash_enabled and active and not is_crashed and trick == "" and into_edge > threshold:

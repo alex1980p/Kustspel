@@ -448,7 +448,7 @@ func _build_ui() -> void:
 	menu_box.add_child(_start_button)
 	var hint_text := "↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans"
 	if PLATFORM.is_mobile():
-		hint_text = "Vänster tumme: pilarna svänger, Broms och Huka (mer fart)\nHöger tumme: Sparka, Ollie, Kickflip och Shove-it\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, pilarna håller balansen"
+		hint_text = "Höger tumme: pilarna svänger, Sparka och Broms\nVänster tumme: Ollie, Kickflip, Shove-it och Huka (mer fart)\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, pilarna håller balansen"
 	var hint := _label(hint_text, 18, Color(CREAM, 0.9))
 	hint.label_settings.shadow_size = 5
 	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)

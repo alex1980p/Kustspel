@@ -1,8 +1,9 @@
 extends Control
 ## Synliga touchknappar på mobilen (flera fingrar samtidigt):
-##   nere till vänster: ◀ ▶ sväng (håll, glid mellan dem), Broms och Huka (håll)
-##   nere till höger:   Shove-it | Kickflip
-##                      Sparka   | Ollie
+##   nere till höger (som piltangenterna):      Sparka
+##                                         ◀  Broms  ▶   (håll; tummen glider mellan ◀ och ▶)
+##   nere till vänster (som Q/E/Shift/space):  Shove-it | Kickflip
+##                                             Huka     | Ollie
 ## Knapparna trycker spelets vanliga inputs (steer_left, push, ollie...), så de gör exakt
 ## samma sak som tangenterna. Svep och tryck utanför knapparna fungerar som förut.
 
@@ -14,11 +15,11 @@ const WARM := Color(1.0, 0.86, 0.62)
 const BUTTONS := [
 	["left", "◀", "steer_left", true, "pad"],
 	["right", "▶", "steer_right", true, "pad"],
-	["brake", "Broms", "brake", true, "pill"],
-	["tuck", "Huka", "tuck", true, "pill"],
+	["brake", "Broms", "brake", true, "pad"],
+	["tuck", "Huka", "tuck", true, "round"],
 	["shoveit", "Shove-it", "shoveit", false, "round"],
 	["kickflip", "Kickflip", "kickflip", false, "round"],
-	["push", "Sparka", "push", false, "round"],
+	["push", "Sparka", "push", false, "pad"],
 	["ollie", "Ollie", "ollie", false, "big"],
 ]
 
@@ -41,26 +42,30 @@ func _ready() -> void:
 func _layout() -> void:
 	var s := get_viewport_rect().size
 	var u := minf(s.x, s.y)
-	var m := u * 0.045
+	var m := u * 0.035
+	var gap := u * 0.018
 	var bottom := s.y - u * 0.07           # luft för hemindikatorn
-	# Vänster: två stora styrplattor, Broms/Huka ovanför.
-	var pw := u * 0.2
-	var gap := u * 0.025
-	_rects["left"] = Rect2(m, bottom - pw, pw, pw)
-	_rects["right"] = Rect2(m + pw + gap, bottom - pw, pw, pw)
-	var ph := u * 0.085
-	_rects["brake"] = Rect2(m, bottom - pw - gap - ph, pw, ph)
-	_rects["tuck"] = Rect2(m + pw + gap, bottom - pw - gap - ph, pw, ph)
-	# Höger: 2×2, Ollie störst nere till höger under tummen.
-	var big := u * 0.21
-	var small := u * 0.165
-	var ollie_c := Vector2(s.x - m - big * 0.5, bottom - big * 0.5)
+	# Höger, som piltangenterna:   [Sparka]
+	#                          [◀] [Broms] [▶]
+	var pw := u * 0.155
+	var bw := u * 0.135
+	var x0 := s.x - m - (pw * 2.0 + bw + gap * 2.0)
+	_rects["left"] = Rect2(x0, bottom - pw, pw, pw)
+	_rects["brake"] = Rect2(x0 + pw + gap, bottom - pw, bw, pw)
+	_rects["right"] = Rect2(x0 + pw + gap + bw + gap, bottom - pw, pw, pw)
+	var ph := u * 0.12
+	_rects["push"] = Rect2(x0 + pw + gap, bottom - pw - gap - ph, bw, ph)
+	# Vänster, som Q/E, Shift och mellanslag:  [Shove-it] [Kickflip]
+	#                                          [Huka]     [Ollie]
+	var big := u * 0.18
+	var small := u * 0.145
+	var ollie_c := Vector2(m + small + gap + big * 0.5, bottom - big * 0.5)
 	_rects["ollie"] = Rect2(ollie_c - Vector2.ONE * big * 0.5, Vector2.ONE * big)
-	var push_c := ollie_c + Vector2(-(big + small) * 0.5 - gap, (big - small) * 0.5)
-	_rects["push"] = Rect2(push_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
-	var kick_c := ollie_c + Vector2(0.0, -(big + small) * 0.5 - gap)
+	var tuck_c := Vector2(m + small * 0.5, ollie_c.y + (big - small) * 0.5)
+	_rects["tuck"] = Rect2(tuck_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
+	var kick_c := Vector2(ollie_c.x, ollie_c.y - (big + small) * 0.5 - gap)
 	_rects["kickflip"] = Rect2(kick_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
-	var shove_c := Vector2(push_c.x, kick_c.y)
+	var shove_c := Vector2(tuck_c.x, kick_c.y)
 	_rects["shoveit"] = Rect2(shove_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
 	queue_redraw()
 
@@ -184,7 +189,7 @@ func _draw() -> void:
 		if on:
 			draw_r = r.grow(-r.size.x * 0.03)
 		draw_style_box(sb, draw_r)
-		if b[4] == "pad":
+		if id == "left" or id == "right":
 			# Ritad pil (webbens standardtypsnitt saknar pil-tecknen).
 			var c := r.get_center()
 			var a := r.size.x * 0.2
@@ -194,11 +199,9 @@ func _draw() -> void:
 			continue
 		var text: String = b[1]
 		var fs := int(u * 0.036)
-		if b[4] == "pad":
-			fs = int(u * 0.075)
-		elif b[4] == "big":
+		if b[4] == "big":
 			fs = int(u * 0.048)
-		elif text.length() > 6:
+		elif text.length() > 5:
 			fs = int(u * 0.03)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
 		var pos := Vector2(r.get_center().x - ts.x * 0.5, r.get_center().y + font.get_ascent(fs) * 0.5 - font.get_descent(fs) * 0.35)
