@@ -86,6 +86,19 @@ static func make(entry: Dictionary, shadows := true) -> MeshInstance3D:
 	return mi
 
 
+## En kopia av meshen med toon-materialen inbakade, för MultiMesh (som inte kan byta material per yta).
+static func batch_mesh(entry: Dictionary) -> Mesh:
+	if entry.has("batch_mesh"):
+		return entry["batch_mesh"]
+	var src: Mesh = entry["mesh"]
+	var m := ArrayMesh.new()
+	for i in src.get_surface_count():
+		m.add_surface_from_arrays(src.surface_get_primitive_type(i), src.surface_get_arrays(i))
+		m.surface_set_material(i, entry["mats"][i])
+	entry["batch_mesh"] = m
+	return m
+
+
 static func _collect(scene: PackedScene) -> Array:
 	var inst := scene.instantiate()
 	var out := []

@@ -1,0 +1,53 @@
+extends RefCounted
+## Plattformsanpassning: samma spel på dator och i mobilens webbläsare.
+## - Compatibility-grafiken (webb/OpenGL) blir ljusare än Forward+, så exponeringen sänks.
+## - På mobil stängs dyra effekter av och gräset glesas ut, så att det flyter på en telefon.
+## Testa mobilläget på datorn med:  godot --path . -- --mobile
+
+
+static func is_mobile() -> bool:
+	if OS.get_cmdline_user_args().has("--mobile"):
+		return true
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+static func is_compat() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+## Andel av gräset som planteras (1 = allt).
+static func grass_density() -> float:
+	return 0.4 if is_mobile() else 1.0
+
+
+static func apply(scene: Node) -> void:
+	var win := scene.get_tree().root
+	if not win.size_changed.is_connected(_fit_ui.bind(win)):
+		win.size_changed.connect(_fit_ui.bind(win))
+	_fit_ui(win)
+	var we := scene.find_children("*", "WorldEnvironment", true, false)
+	var env: Environment = we[0].environment if not we.is_empty() else null
+	if env and is_compat():
+		env.tonemap_exposure = 0.5          # (sätts absolut: miljön delas mellan omstarter)
+	if not is_mobile():
+		return
+	var vp := scene.get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.scaling_3d_scale = 0.75              # rendera 3D i lägre upplösning; UI:t förblir skarpt
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	for sun in scene.find_children("*", "DirectionalLight3D", true, false):
+		(sun as DirectionalLight3D).directional_shadow_max_distance = minf((sun as DirectionalLight3D).directional_shadow_max_distance, 60.0)
+	if env:
+		env.ssao_enabled = false
+		env.ssil_enabled = false
+
+
+## Gränssnittet är ritat för 1280×720. På en stående skärm skalas det efter bredden
+## i stället (som 720×1280), annars blir knappar och text pyttesmå.
+static func _fit_ui(win: Window) -> void:
+	var sz := win.size
+	if sz.y > sz.x:
+		win.content_scale_size = Vector2i(720, 1280)
+	else:
+		win.content_scale_size = Vector2i(1280, 720)

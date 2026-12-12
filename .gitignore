@@ -2,3 +2,4 @@
 .DS_Store
 *.blend1
 export/
+build/

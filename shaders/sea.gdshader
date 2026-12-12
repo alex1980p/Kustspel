@@ -168,7 +168,12 @@ void fragment() {
 
 	// Vad som ligger under/bakom vattenytan (botten, strand, klippa, sten).
 	float depth_raw = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// OpenGL (webb/mobil): djupet ligger i 0..1 och måste till -1..1.
+	vec4 view = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, depth_raw) * 2.0 - 1.0, 1.0);
+#else
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
+#endif
 	vec3 vpos = view.xyz / view.w;
 	float diff = -vpos.z - (-VERTEX.z);                       // längs synlinjen (klippväggar)
 	vec3 floor_w = (INV_VIEW_MATRIX * vec4(vpos, 1.0)).xyz;

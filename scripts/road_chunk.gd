@@ -26,6 +26,7 @@ const RAIL_POST_SPACING := 2.0
 
 const ENV := preload("res://scripts/env_library.gd")
 const GRASS := preload("res://scripts/grass_library.gd")
+const PLATFORM := preload("res://scripts/platform.gd")
 const WIRE_SEGMENTS := 8
 const WIRE_SAG := 1.1
 const PALM := preload("res://scenes/props/PalmTree.tscn")
@@ -365,6 +366,11 @@ func _grass_begin(index: int) -> void:
 		[-(h0 + 0.2), -(h0 + 13.0), 4.5, 0.5, "hill", 1.0],
 		[-(h0 + 13.0), -(h0 + 34.0), 1.4, 0.2, "hill", 1.1],
 	]
+	var dens := PLATFORM.grass_density()
+	if dens < 1.0:
+		for b in _g_bands:
+			b[2] *= dens
+			b[3] *= dens
 	_g_band = 0
 	_g_phase = 0
 	_g_i = 0
@@ -558,6 +564,23 @@ func _build_props(index: int) -> void:
 		_build_village()
 	if _alley:
 		_build_alley()
+	_flush_bushes()
+	if PLATFORM.is_mobile():
+		_mobile_trim()
+
+
+## Mobil: småsaker kastar inga skuggor och ritas bara på nära håll (tunga mobil-GPU:er).
+func _mobile_trim() -> void:
+	for n in _props.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var size := gi.get_aabb().size * gi.global_basis.get_scale() if gi.is_inside_tree() else gi.get_aabb().size
+		var big := maxf(size.x, maxf(size.y, size.z))
+		if big < 3.5:
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if big < 1.6 and not (gi is MultiMeshInstance3D):
+			gi.visibility_range_end = 70.0
+		elif big < 14.0:
+			gi.visibility_range_end = 190.0    # hus och träd längre bort än så syns knappt i dimman
 
 
 ## Lägger hus i grupper om 1–3 längs vägen med trädgårdar/gränder emellan. Varje hus står
@@ -760,9 +783,31 @@ func _place_bush(pos: Vector3, rng: RandomNumberGenerator, s: float, keep := tru
 	var sy := rng.randf_range(0.85, 1.15)
 	if not keep:
 		return
-	var bush := ENV.make(e)
-	bush.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc * sy, sc)), pos)
-	_props.add_child(bush)
+	# Samlas per busktyp och ritas som en MultiMesh i slutet av _build_props
+	# (hundratals buskar per vägbit blev annars tusentals ritanrop).
+	var key: String = e["name"]
+	if not _bush_batch.has(key):
+		_bush_batch[key] = [e, []]
+	_bush_batch[key][1].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc * sy, sc)), pos))
+
+
+var _bush_batch := {}
+
+
+func _flush_bushes() -> void:
+	for key in _bush_batch:
+		var e: Dictionary = _bush_batch[key][0]
+		var xf: Array = _bush_batch[key][1]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = ENV.batch_mesh(e)
+		mm.instance_count = xf.size()
+		for i in xf.size():
+			mm.set_instance_transform(i, xf[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		_props.add_child(mmi)
+	_bush_batch.clear()
 
 
 # ---------------------------------------------------------------- byn

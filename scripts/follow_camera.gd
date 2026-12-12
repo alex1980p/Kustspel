@@ -41,11 +41,33 @@ var _orbit_center := Vector3.ZERO
 const GROUND_LAYER := 1 << 5
 const ALLEY := preload("res://scripts/alley.gd")
 var _lift := 0.0
+var _fov := 62.0
+## 0 = liggande skärm, 1 = smal stående mobilskärm. Kameran backar, lyfts och vidgar
+## synfältet i höjdled så att vägen och åkaren får plats även på en smal skärm.
+var _pf := 0.0
 var _dip := 0.0
 var _dip_v := 0.0
 
 
+const PORTRAIT_BACK := 0.5
+const PORTRAIT_RAISE := 0.7
+const PORTRAIT_FOV := 0.3     # synfältet i höjdled växer med så här stor andel på smal skärm
+
+
+func _back() -> float:
+	return back + PORTRAIT_BACK * _pf
+
+
+func _process(_delta: float) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var aspect := vs.x / maxf(vs.y, 1.0)
+	# 16:9 och bredare = 0; från kvadratiskt och smalare (9:19,5 ≈ 0,46) = 1.
+	_pf = clampf(inverse_lerp(1.25, 0.55, aspect), 0.0, 1.0)
+	fov = minf(_fov * (1.0 + PORTRAIT_FOV * _pf), 120.0)
+
+
 func _ready() -> void:
+	_fov = base_fov
 	_target = get_node(target_path)
 	if _target.has_signal("impact"):
 		_target.connect("impact", func(_p: Vector3, strength: float): shake(strength))
@@ -60,17 +82,17 @@ func _desired() -> Array:
 	var lat: float = _target.get("lateral")
 	# I tuck sjunker kameran lite och hänger närmare – känns snabbare och mer fokuserat.
 	var tk: float = _target.get("tuck_amount")
-	var pos_lat := lat * 0.75 + side
+	var pos_lat := lat * (0.75 + 0.2 * _pf) + side * (1.0 - _pf)
 	var look_lat := lat * 0.4
 	var idx = _target.get("alley_idx")
 	if idx != null and int(idx) >= 0:
 		# I gränden: häng efter längs gränden och titta längs den.
 		var off: float = _target.get("alley_off")
-		pos_lat = ALLEY.center(idx, s - back) + off * 0.75 + side * 0.5
+		pos_lat = ALLEY.center(idx, s - _back()) + off * 0.75 + side * 0.5 * (1.0 - _pf)
 		look_lat = ALLEY.center(idx, s + look_ahead * 0.6) + off * 0.4
 	var lift := _lift + _dip
-	var pos: Vector3 = _road.world_point(s - back + 0.35 * tk, pos_lat, height - 0.45 * tk + lift)
-	var look: Vector3 = _road.world_point(s + look_ahead, look_lat, look_height + _lift * 0.8)
+	var pos: Vector3 = _road.world_point(s - _back() + 0.35 * tk, pos_lat, height + PORTRAIT_RAISE * _pf - 0.45 * tk + lift)
+	var look: Vector3 = _road.world_point(s + look_ahead, look_lat, look_height + 1.5 * _pf + _lift * 0.8)
 	return [pos, look]
 
 
@@ -136,10 +158,10 @@ func _physics_process(delta: float) -> void:
 		_hover_time += delta
 		var w := intro_weight
 		global_transform = follow.interpolate_with(_hover(), w)
-		fov = lerpf(follow_fov, hover_fov, w)
+		_fov = lerpf(follow_fov, hover_fov, w)
 	else:
 		global_transform = follow
-		fov = lerpf(fov, follow_fov, t)
+		_fov = lerpf(_fov, follow_fov, t)
 
 
 ## Efter en vurpa: följ kroppen mjukt bakifrån-snett när hon tumlar framåt, utan att gå
@@ -173,7 +195,7 @@ func _follow_ragdoll(delta: float) -> void:
 		xf.origin += xf.basis * Vector3(sin(_shake_t * 53.0), sin(_shake_t * 61.0 + 1.3), 0.0) * a * 0.09
 		xf.basis = xf.basis * Basis(Vector3.FORWARD, sin(_shake_t * 41.0 + 0.7) * a * 0.025)
 	global_transform = xf
-	fov = lerpf(fov, base_fov - 4.0, 1.0 - exp(-2.0 * delta))
+	_fov = lerpf(_fov, base_fov - 4.0, 1.0 - exp(-2.0 * delta))
 
 
 ## Kretsar runt åkaren i verklig tid: delta delas med Engine.time_scale, så att kamerans
@@ -193,7 +215,7 @@ func _update_orbit(delta: float) -> void:
 	_pos = _pos.lerp(want, 1.0 - exp(-6.0 * real))
 	_look_point = _look_point.lerp(_orbit_center, 1.0 - exp(-10.0 * real))
 	global_transform = Transform3D(Basis(), _pos).looking_at(_look_point)
-	fov = lerpf(fov, base_fov - 6.0, 1.0 - exp(-2.0 * real))
+	_fov = lerpf(_fov, base_fov - 6.0, 1.0 - exp(-2.0 * real))
 
 
 ## Lugn, svävande vy högt över kustvägen ut mot havet och bukten. Driver sakta fram och tillbaka.
@@ -219,5 +241,5 @@ func _snap() -> void:
 	_pos = d[0]
 	_look_point = d[1]
 	look_at(_look_point)
-	fov = base_fov
+	_fov = base_fov
 	reset_physics_interpolation()

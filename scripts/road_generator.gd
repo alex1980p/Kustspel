@@ -38,6 +38,8 @@ var _rock_root: Node3D
 
 
 func _ready() -> void:
+	if preload("res://scripts/platform.gd").is_mobile():
+		chunks_ahead = mini(chunks_ahead, 5)
 	_chunk_root = Node3D.new()
 	_chunk_root.name = "Chunks"
 	add_child(_chunk_root)

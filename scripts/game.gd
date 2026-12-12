@@ -42,6 +42,7 @@ const GRIND_POINTS := {"50-50": 200, "Boardslide": 300, "Feeble": 280}
 const GRIND_PER_M := {"50-50": 20.0, "Boardslide": 30.0, "Feeble": 26.0}
 
 enum State { MENU, PLAYING, CRASHED, FINISHED }
+const PLATFORM := preload("res://scripts/platform.gd")
 var state := State.MENU
 var best := 0
 var best_total := 0
@@ -96,6 +97,7 @@ var _again2_button: Button
 
 
 func _ready() -> void:
+	PLATFORM.apply(get_parent())
 	layer = 10
 	add_to_group("game")
 	Engine.time_scale = 1.0
@@ -428,7 +430,10 @@ func _build_ui() -> void:
 	_start_button = _pill_button("Tryck för att åka")
 	_start_button.pressed.connect(start)
 	menu_box.add_child(_start_button)
-	var hint := _label("↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans", 18, Color(CREAM, 0.9))
+	var hint_text := "↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans"
+	if PLATFORM.is_mobile():
+		hint_text = "Håll vänster/höger sida: sväng   Tryck: sparka\nSvep upp: ollie   snett höger: kickflip   snett vänster: shove-it\nSvep ner: broms   Två fingrar: tuck\nGrind: hoppa upp på kanten i hög fart, svep för att byta grind"
+	var hint := _label(hint_text, 18, Color(CREAM, 0.9))
 	hint.label_settings.shadow_size = 5
 	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
 	menu_box.add_child(_spacer(18))
