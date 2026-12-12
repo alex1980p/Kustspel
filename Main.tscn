@@ -1,0 +1,478 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/sea.gdshader" id="1_3dxm6"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="1_03owx"]
+[ext_resource type="Script" path="res://scripts/bay_backdrop.gd" id="3_03owx"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="3_trn2v"]
+[ext_resource type="Script" path="res://scripts/follow_camera.gd" id="4_03owx"]
+[ext_resource type="PackedScene" path="res://models/skateboard.glb" id="4_lgr22"]
+[ext_resource type="Script" path="res://scripts/road_generator.gd" id="4_wkp8b"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="5_wkp8b"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="6_20pc6"]
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="6_wkp8b"]
+[ext_resource type="PackedScene" path="res://models/character.glb" id="8_5vvyt"]
+[ext_resource type="Script" path="res://scripts/character_animation.gd" id="9_c6i3y"]
+[ext_resource type="Script" path="res://scripts/audio.gd" id="10_audio"]
+[ext_resource type="Script" path="res://scripts/game.gd" id="11_game"]
+[ext_resource type="Script" path="res://scripts/wildlife.gd" id="12_wild"]
+[ext_resource type="Script" path="res://scripts/player_sounds.gd" id="13_psnd"]
+[ext_resource type="Script" path="res://scripts/hazards.gd" id="14_haz"]
+[ext_resource type="Script" path="res://scripts/collectibles.gd" id="15_col"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_20pc6"]
+shader = ExtResource("1_03owx")
+shader_parameter/top_color = Color(0.33, 0.58, 0.92, 1)
+shader_parameter/mid_color = Color(0.6, 0.77, 0.95, 1)
+shader_parameter/horizon_color = Color(1, 0.86, 0.74, 1)
+shader_parameter/below_color = null
+shader_parameter/sun_glow_color = null
+shader_parameter/sun_glow = null
+shader_parameter/cloud_light = null
+shader_parameter/cloud_shade = null
+shader_parameter/cloud_sunlit = null
+shader_parameter/cloud_coverage = 0.36
+shader_parameter/cloud_scale = null
+
+[sub_resource type="Sky" id="Sky_5vvyt"]
+sky_material = SubResource("ShaderMaterial_20pc6")
+radiance_size = 2
+
+[sub_resource type="Environment" id="Environment_c2ibq"]
+background_mode = 2
+sky = SubResource("Sky_5vvyt")
+ambient_light_source = 3
+ambient_light_energy = 0.6
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.0
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.8
+ssao_power = 1.4
+ssao_detail = 0.6
+ssao_horizon = 0.08
+ssao_sharpness = 0.9
+ssao_light_affect = 0.35
+ssil_enabled = true
+ssil_radius = 3.0
+ssil_intensity = 1.4
+ssil_sharpness = 0.9
+ssil_normal_rejection = 1.0
+glow_enabled = true
+glow_levels/1 = 0.0
+glow_levels/2 = 0.6
+glow_levels/3 = 1.0
+glow_levels/4 = 0.8
+glow_levels/5 = 0.6
+glow_intensity = 0.4
+glow_strength = 1.0
+glow_bloom = 0.0
+glow_blend_mode = 2
+glow_hdr_threshold = 0.95
+glow_hdr_scale = 2.0
+fog_enabled = true
+fog_light_color = Color(1, 0.86, 0.66, 1)
+fog_sun_scatter = 0.4
+fog_density = 0.0005
+fog_aerial_perspective = 0.4
+fog_sky_affect = 0.3
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_03owx"]
+render_priority = 0
+shader = ExtResource("1_3dxm6")
+shader_parameter/shallow_color = null
+shader_parameter/mid_color = null
+shader_parameter/deep_color = null
+shader_parameter/foam_color = null
+shader_parameter/depth_mid = null
+shader_parameter/depth_deep = null
+shader_parameter/foam_width = null
+shader_parameter/surf_reach = null
+shader_parameter/foam_glow = null
+shader_parameter/wave_height = null
+shader_parameter/wave_speed = null
+shader_parameter/ripple_strength = null
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_wkp8b"]
+size = Vector2(3200, 3200)
+subdivide_width = 260
+subdivide_depth = 260
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_sc1dx"]
+radius = 0.3
+height = 1.75
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_c2ibq"]
+resource_name = "Deck_Wood"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.3, 0.17, 0.1, 1)
+shader_parameter/patch_color = Color(0.3, 0.17, 0.1, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fpfj3"]
+resource_name = "Deck_Bottom_Coral"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.6, 0.2, 0.16, 1)
+shader_parameter/patch_color = Color(0.6, 0.2, 0.16, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sc1dx"]
+resource_name = "Deck_Ply_Edge"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.55, 0.37, 0.22, 1)
+shader_parameter/patch_color = Color(0.55, 0.37, 0.22, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kjvhd"]
+resource_name = "Stripe_Coral"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.97, 0.55, 0.47000003, 1)
+shader_parameter/patch_color = Color(0.97, 0.55, 0.47000003, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5tuhn"]
+resource_name = "Stripe_Peach"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.99, 0.78000003, 0.55, 1)
+shader_parameter/patch_color = Color(0.99, 0.78000003, 0.55, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2gh4u"]
+resource_name = "Stripe_Butter"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.99, 0.92, 0.66, 1)
+shader_parameter/patch_color = Color(0.99, 0.92, 0.66, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_devvj"]
+resource_name = "Truck_Metal"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.8, 0.81999993, 0.84, 1)
+shader_parameter/patch_color = Color(0.8, 0.81999993, 0.84, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_3b0ty"]
+resource_name = "Wheel_Mint"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.66, 0.90000004, 0.8, 1)
+shader_parameter/patch_color = Color(0.66, 0.90000004, 0.8, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg4s2"]
+resource_name = "Wheel_Hub_Lavender"
+render_priority = 0
+shader = ExtResource("6_wkp8b")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.8, 0.74, 0.95, 1)
+shader_parameter/patch_color = Color(0.8, 0.74, 0.95, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+shader_parameter/use_vertex_color = null
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_40n85"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+bg_color = Color(0.08, 0.16, 0.28, 0.35)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="SystemFont" id="SystemFont_gb15f"]
+font_names = PackedStringArray("Avenir Next", "SF Pro Rounded", "Nunito", "Roboto", "Helvetica Neue", "sans-serif")
+font_weight = 600
+
+[sub_resource type="LabelSettings" id="LabelSettings_sph85"]
+font = SubResource("SystemFont_gb15f")
+font_size = 32
+shadow_size = 3
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_offset = Vector2(0, 2)
+
+[node name="Main" type="Node3D" unique_id=583470518]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=182958786]
+environment = SubResource("Environment_c2ibq")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1613638004]
+transform = Transform3D(-0.76604444, -0.43010888, 0.4776843, 0, 0.74314475, 0.6691306, -0.64278764, 0.51258373, -0.56928194, 0, 0, 0)
+light_color = Color(1, 0.8, 0.56, 1)
+light_energy = 1.6
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_blur = 0.35
+directional_shadow_split_1 = 0.08
+directional_shadow_split_3 = 0.45
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 80.0
+
+[node name="Sea" type="MeshInstance3D" parent="." unique_id=1878391823]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -18, 0)
+material_override = SubResource("ShaderMaterial_03owx")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_wkp8b")
+
+[node name="Bay" type="Node3D" parent="." unique_id=1395028587]
+script = ExtResource("3_03owx")
+
+[node name="Road" type="Node3D" parent="." unique_id=1627016169]
+script = ExtResource("4_wkp8b")
+player_path = NodePath("../Player")
+camera_path = NodePath("../FollowCamera")
+sea_path = NodePath("../Sea")
+bay_path = NodePath("../Bay")
+
+[node name="Wildlife" type="Node3D" parent="."]
+script = ExtResource("12_wild")
+road_path = NodePath("../Road")
+player_path = NodePath("../Player")
+
+[node name="Hazards" type="Node3D" parent="."]
+script = ExtResource("14_haz")
+road_path = NodePath("../Road")
+player_path = NodePath("../Player")
+game_path = NodePath("../Game")
+
+[node name="Collectibles" type="Node3D" parent="."]
+script = ExtResource("15_col")
+road_path = NodePath("../Road")
+player_path = NodePath("../Player")
+game_path = NodePath("../Game")
+hazards_path = NodePath("../Hazards")
+hud_path = NodePath("../HUD")
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=1112148507]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -2)
+script = ExtResource("3_trn2v")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=213987031]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_sc1dx")
+
+[node name="Visual" type="Node3D" parent="Player" unique_id=198368245]
+
+[node name="Board" type="Node3D" parent="Player/Visual" unique_id=548798712]
+
+[node name="Skateboard" parent="Player/Visual/Board" unique_id=355871566 instance=ExtResource("4_lgr22")]
+
+[node name="Deck" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="0" unique_id=1170579304]
+surface_material_override/0 = SubResource("ShaderMaterial_c2ibq")
+surface_material_override/1 = SubResource("ShaderMaterial_fpfj3")
+surface_material_override/2 = SubResource("ShaderMaterial_sc1dx")
+
+[node name="Stripe0" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="1" unique_id=371688870]
+surface_material_override/0 = SubResource("ShaderMaterial_kjvhd")
+
+[node name="Stripe1" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="2" unique_id=662433932]
+surface_material_override/0 = SubResource("ShaderMaterial_5tuhn")
+
+[node name="Stripe2" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="3" unique_id=299005756]
+surface_material_override/0 = SubResource("ShaderMaterial_2gh4u")
+
+[node name="TruckBack_Axle" parent="Player/Visual/Board/Skateboard/Skateboard/TruckBack" parent_id_path=PackedInt32Array(355871566, 1628608440) index="0" unique_id=1424870359]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckBack_Base" parent="Player/Visual/Board/Skateboard/Skateboard/TruckBack" parent_id_path=PackedInt32Array(355871566, 1628608440) index="1" unique_id=92431004]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckBack_Hanger" parent="Player/Visual/Board/Skateboard/Skateboard/TruckBack" parent_id_path=PackedInt32Array(355871566, 1628608440) index="2" unique_id=2115338201]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckBack_Riser" parent="Player/Visual/Board/Skateboard/Skateboard/TruckBack" parent_id_path=PackedInt32Array(355871566, 1628608440) index="3" unique_id=536513683]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckFront_Axle" parent="Player/Visual/Board/Skateboard/Skateboard/TruckFront" parent_id_path=PackedInt32Array(355871566, 270825245) index="0" unique_id=925902168]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckFront_Base" parent="Player/Visual/Board/Skateboard/Skateboard/TruckFront" parent_id_path=PackedInt32Array(355871566, 270825245) index="1" unique_id=160491759]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckFront_Hanger" parent="Player/Visual/Board/Skateboard/Skateboard/TruckFront" parent_id_path=PackedInt32Array(355871566, 270825245) index="2" unique_id=1561702877]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="TruckFront_Riser" parent="Player/Visual/Board/Skateboard/Skateboard/TruckFront" parent_id_path=PackedInt32Array(355871566, 270825245) index="3" unique_id=1294004188]
+surface_material_override/0 = SubResource("ShaderMaterial_devvj")
+
+[node name="WheelBL" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="6" unique_id=493276981]
+surface_material_override/0 = SubResource("ShaderMaterial_3b0ty")
+
+[node name="WheelBL_Hub" parent="Player/Visual/Board/Skateboard/Skateboard/WheelBL" index="0" unique_id=2087256767]
+surface_material_override/0 = SubResource("ShaderMaterial_bg4s2")
+
+[node name="WheelBR" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="7" unique_id=1720186371]
+surface_material_override/0 = SubResource("ShaderMaterial_3b0ty")
+
+[node name="WheelBR_Hub" parent="Player/Visual/Board/Skateboard/Skateboard/WheelBR" index="0" unique_id=1678274725]
+surface_material_override/0 = SubResource("ShaderMaterial_bg4s2")
+
+[node name="WheelFL" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="8" unique_id=207497982]
+surface_material_override/0 = SubResource("ShaderMaterial_3b0ty")
+
+[node name="WheelFL_Hub" parent="Player/Visual/Board/Skateboard/Skateboard/WheelFL" index="0" unique_id=1657892043]
+surface_material_override/0 = SubResource("ShaderMaterial_bg4s2")
+
+[node name="WheelFR" parent="Player/Visual/Board/Skateboard/Skateboard" parent_id_path=PackedInt32Array(355871566, 787687853) index="9" unique_id=1555350476]
+surface_material_override/0 = SubResource("ShaderMaterial_3b0ty")
+
+[node name="WheelFR_Hub" parent="Player/Visual/Board/Skateboard/Skateboard/WheelFR" index="0" unique_id=815842689]
+surface_material_override/0 = SubResource("ShaderMaterial_bg4s2")
+
+[node name="Rider" type="Node3D" parent="Player/Visual" unique_id=557640613]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+
+[node name="Character" parent="Player/Visual/Rider" unique_id=107076592 instance=ExtResource("8_5vvyt")]
+script = ExtResource("9_c6i3y")
+
+[node name="FollowCamera" type="Camera3D" parent="." unique_id=81163991]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 3.1, 4)
+current = true
+fov = 62.0
+far = 45000.0
+script = ExtResource("4_03owx")
+target_path = NodePath("../Player")
+road_path = NodePath("../Road")
+
+[node name="TouchControls" type="Node" parent="." unique_id=1882623203]
+script = ExtResource("5_wkp8b")
+player_path = NodePath("../Player")
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1678818226]
+script = ExtResource("6_20pc6")
+player_path = NodePath("../Player")
+
+[node name="Margin" type="MarginContainer" parent="HUD" unique_id=1371815800]
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+
+[node name="Pill" type="PanelContainer" parent="HUD/Margin" unique_id=1002319666]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_40n85")
+
+[node name="DistanceLabel" type="Label" parent="HUD/Margin/Pill" unique_id=790130799]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "0 m"
+label_settings = SubResource("LabelSettings_sph85")
+horizontal_alignment = 1
+
+[node name="Audio" type="Node" parent="." unique_id=1404611101]
+script = ExtResource("10_audio")
+player_path = NodePath("../Player")
+
+[node name="Game" type="CanvasLayer" parent="." unique_id=1404611102]
+layer = 10
+script = ExtResource("11_game")
+player_path = NodePath("../Player")
+camera_path = NodePath("../FollowCamera")
+hud_path = NodePath("../HUD")
+audio_path = NodePath("../Audio")
+
+[node name="Sounds" type="Node" parent="Player"]
+script = ExtResource("13_psnd")
+
+[editable path="Player/Visual/Board/Skateboard"]

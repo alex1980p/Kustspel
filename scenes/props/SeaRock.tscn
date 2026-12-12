@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_bgoia"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wrc03"]
+render_priority = 0
+shader = ExtResource("1_bgoia")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.52, 0.48, 0.44, 1)
+shader_parameter/patch_color = Color(0.66, 0.6, 0.56, 1)
+shader_parameter/patch_amount = 0.5
+shader_parameter/patch_scale = 0.5
+shader_parameter/paint_strength = 0.12
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_bgoia"]
+radial_segments = 8
+rings = 5
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_caqv8"]
+render_priority = 0
+shader = ExtResource("1_bgoia")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.52, 0.48, 0.44, 1)
+shader_parameter/patch_color = Color(0.66, 0.6, 0.56, 1)
+shader_parameter/patch_amount = 0.5
+shader_parameter/patch_scale = 0.5
+shader_parameter/paint_strength = 0.12
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_wrc03"]
+radial_segments = 7
+rings = 4
+
+[node name="SeaRock" type="Node3D" unique_id=1783441083]
+
+[node name="Rock" type="MeshInstance3D" parent="." unique_id=928656973]
+transform = Transform3D(2.5746968, -0.97421175, 0, 0.36185005, 6.931876, 0, 0, 0, 2, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_wrc03")
+mesh = SubResource("SphereMesh_bgoia")
+
+[node name="Rock2" type="MeshInstance3D" parent="." unique_id=1433115169]
+transform = Transform3D(1.2256712, 0.60139376, 0.8802376, 0, 4.4016643, -0.29107636, -1.0284601, 0.7167132, 1.0490264, 1.4, -0.8, 0.9)
+material_override = SubResource("ShaderMaterial_caqv8")
+mesh = SubResource("SphereMesh_wrc03")

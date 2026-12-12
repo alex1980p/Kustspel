@@ -1,0 +1,281 @@
+extends "res://scripts/toon_model.gd"
+## Skateåkaren (character.glb): toon-material + animationer via ett AnimationTree.
+##
+##   output ← shot (OneShot: push / ollie / kickflip / shoveit, med TimeSeek)
+##              └ in: state (Transition: ride / brake / tuck / grind_*)
+##                       └ ride ← ride_speed (TimeScale) ← steer (BlendSpace1D)
+##                                   lean_left (-1) · cruise (0) · lean_right (+1)
+##
+## Spelaren styr blandningen med set_steer(): -1 = full vänstersväng, +1 = full högersväng.
+## cruise/lean_* har samma längd och fas (Blender: char_anim.py), så blandningen är sömlös.
+
+@export var cruise_animation := "cruise"
+@export var push_animation := "push"
+@export var start_with_push := false   ## Spelaren anropar push() när åket startar.
+@export var blend_time := 0.35         ## Mjuk övergång mellan lägena (sekunder).
+@export var cruise_speed := 1.0        ## Uppspelningshastighet för åkloopen.
+@export var steer_smoothing := 6.0     ## Hur snabbt kroppen följer styrningen in i svängen.
+
+const LOOP_STATES := ["ride", "brake", "tuck", "grind_5050", "grind_boardslide", "grind_feeble",
+		"fall_left", "fall_right"]
+const FALLS := ["fall_left", "fall_right"]
+const SHOTS := ["push", "ollie", "kickflip", "shoveit"]
+
+var _anim: AnimationPlayer
+var _tree: AnimationTree
+var _balance: SkeletonModifier3D
+var _state := "ride"
+var _shot := ""
+var _shot_age := 0.0
+var _shot_node: AnimationNodeAnimation
+var _state_node: AnimationNodeTransition
+var _oneshot: AnimationNodeOneShot
+var _steer_target := 0.0
+var _steer := 0.0
+var _fallen := false
+var _ragdoll: PhysicalBoneSimulator3D
+
+
+func _ready() -> void:
+	super._ready()
+	var players := find_children("*", "AnimationPlayer", true, false)
+	if players.is_empty():
+		push_warning("character.glb saknar AnimationPlayer")
+		return
+	_anim = players[0]
+	var skels := find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		_balance = preload("res://scripts/rider_balance.gd").new()
+		skels[0].add_child(_balance)
+		skels[0].add_child(preload("res://scripts/hair_wind.gd").new())
+		# Ragdoll: avstängd medan man åker, tar över skelettet vid en vurpa.
+		_ragdoll = preload("res://scripts/ragdoll.gd").new()
+		_ragdoll.name = "Ragdoll"
+		skels[0].add_child(_ragdoll)
+	for n in [cruise_animation, "lean_left", "lean_right"]:
+		if _anim.has_animation(n):
+			_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	for n in SHOTS:
+		if _anim.has_animation(n):
+			_anim.get_animation(n).loop_mode = Animation.LOOP_NONE
+	for n in ["brake", "tuck", "grind_5050", "grind_boardslide", "grind_feeble"]:
+		if _anim.has_animation(n):
+			_anim.get_animation(n).loop_mode = Animation.LOOP_PINGPONG
+	for n in FALLS:
+		if _anim.has_animation(n):
+			_anim.get_animation(n).loop_mode = Animation.LOOP_NONE   # blir sittande på slutet
+	_anim.stop()
+	_build_tree()
+	if start_with_push and _anim.has_animation(push_animation):
+		push()
+	else:
+		cruise()
+
+
+func _anim_node(anim_name: String) -> AnimationNodeAnimation:
+	var a := AnimationNodeAnimation.new()
+	a.animation = anim_name
+	return a
+
+
+func _build_tree() -> void:
+	var bt := AnimationNodeBlendTree.new()
+	# Styrning: vänster ← cruise → höger.
+	var steer := AnimationNodeBlendSpace1D.new()
+	steer.min_space = -1.0
+	steer.max_space = 1.0
+	steer.sync = true
+	steer.add_blend_point(_anim_node("lean_left"), -1.0, -1, &"lean_left")
+	steer.add_blend_point(_anim_node(cruise_animation), 0.0, -1, &"cruise")
+	steer.add_blend_point(_anim_node("lean_right"), 1.0, -1, &"lean_right")
+	bt.add_node("steer", steer, Vector2(0, 0))
+	var speed := AnimationNodeTimeScale.new()
+	bt.add_node("ride_speed", speed, Vector2(200, 0))
+	bt.connect_node("ride_speed", 0, "steer")
+	# Lägen som loopar.
+	_state_node = AnimationNodeTransition.new()
+	_state_node.xfade_time = blend_time
+	for n in LOOP_STATES:
+		_state_node.add_input(n)
+	bt.add_node("state", _state_node, Vector2(400, 0))
+	bt.connect_node("state", 0, "ride_speed")
+	for i in range(1, LOOP_STATES.size()):
+		var nm: String = LOOP_STATES[i]
+		bt.add_node(nm, _anim_node(nm), Vector2(200, 120 * i))
+		bt.connect_node("state", i, nm)
+	# Engångsrörelser ovanpå (spark, tricks).
+	_oneshot = AnimationNodeOneShot.new()
+	_oneshot.mix_mode = AnimationNodeOneShot.MIX_MODE_BLEND
+	bt.add_node("shot", _oneshot, Vector2(600, 0))
+	_shot_node = _anim_node(push_animation)
+	bt.add_node("shot_anim", _shot_node, Vector2(200, 900))
+	bt.add_node("seek", AnimationNodeTimeSeek.new(), Vector2(400, 900))
+	bt.connect_node("seek", 0, "shot_anim")
+	bt.connect_node("shot", 0, "state")
+	bt.connect_node("shot", 1, "seek")
+	bt.connect_node("output", 0, "shot")
+
+	_tree = AnimationTree.new()
+	_tree.name = "AnimationTree"
+	_tree.tree_root = bt
+	_anim.get_parent().add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(_anim)
+	_tree.set("parameters/ride_speed/scale", cruise_speed)
+	_tree.active = true
+
+
+func _process(delta: float) -> void:
+	if not _tree:
+		return
+	_steer = lerpf(_steer, _steer_target, 1.0 - exp(-steer_smoothing * delta))
+	_tree.set("parameters/steer/blend_position", _steer)
+	# Begäran tas emot vid trädets nästa uppdatering: ge den en stund innan vi läser "active".
+	if _shot != "":
+		_shot_age += delta
+		if _shot_age > 0.15 and not bool(_tree.get("parameters/shot/active")):
+			_shot = ""
+
+
+func _set_state(state_name: String, fade: float) -> void:
+	if not _tree:
+		return
+	_state_node.xfade_time = fade
+	_tree.set("parameters/state/transition_request", state_name)
+	_state = state_name
+
+
+func _fire(anim_name: String, fade_in: float, fade_out: float) -> void:
+	if not _tree or not _anim.has_animation(anim_name):
+		return
+	_shot_node.animation = anim_name
+	_oneshot.fadein_time = fade_in
+	_oneshot.fadeout_time = fade_out
+	_tree.set("parameters/shot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	_shot = anim_name
+	_shot_age = 0.0
+
+
+## Loopande åkning: knäna fjädrar, armarna balanserar, hår och remmar i vinden.
+func cruise() -> void:
+	_set_state("ride", blend_time)
+
+
+## Bakre foten sparkar fart i backen; tonar sedan tillbaka till åkningen av sig själv.
+func push() -> void:
+	_fire(push_animation, 0.2, 0.3)
+
+
+## Trick: laddar, poppar, drar upp benen / flickar, fångar och landar med svikt.
+## Bildrutorna matchar player.gd (TAKEOFF/LAND), så den spelas i normal hastighet.
+func play_trick(trick_name: String) -> void:
+	_fire(trick_name, 0.08, 0.15)
+
+
+## Styrningen (-1 vänster … +1 höger): kroppen lutar in i svängen, armarna motbalanserar.
+func set_steer(amount: float) -> void:
+	if _fallen:
+		return
+	_steer_target = clampf(amount, -1.0, 1.0)
+
+
+## Fotbroms: bakre foten släpar i asfalten. Släpps -> tillbaka till åkningen.
+func set_braking(on: bool) -> void:
+	if on:
+		_set_state("brake", 0.25)
+	elif _state == "brake":
+		_set_state("ride", blend_time)
+
+
+## Tuck: djup aerodynamisk hukning. Släpps -> reser sig mjukt.
+func set_tuck(on: bool) -> void:
+	if on:
+		_set_state("tuck", 0.35)
+	elif _state == "tuck":
+		_set_state("ride", 0.45)
+
+
+## Grind ("5050", "boardslide", "feeble") eller "" för att gå tillbaka till åkningen.
+func set_grind(grind_name: String) -> void:
+	if grind_name != "":
+		if _tree and _shot != "":
+			_tree.set("parameters/shot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+			_shot = ""
+		_set_state("grind_" + grind_name, 0.15)
+	elif _state.begins_with("grind_"):
+		_set_state("ride", 0.3)
+
+
+## Vurpa: brädan tvärstannar, hon kastas framåt, tar emot sig, rullar över och blir sittande.
+## side > 0 = krock mot högra kanten, < 0 = vänstra.
+func fall(side: float) -> void:
+	if not _tree or _fallen:
+		return
+	_fallen = true
+	if _shot != "":
+		_tree.set("parameters/shot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+		_shot = ""
+	if _balance:
+		_balance.set("lean", 0.0)
+	_steer_target = 0.0
+	# Hon studsar ut från kanten och rullar in mot vägen (bort från trottoarkanten/muren).
+	_set_state("fall_left" if side > 0.0 else "fall_right", 0.08)
+
+
+## Vurpa med fysik: animationen stängs av och ragdollen tar över. v_of(ben, position) ger
+## varje kroppsdels startfart i världen. Falskt om ragdollen saknas (då används fall()).
+func start_ragdoll(v_of: Callable) -> bool:
+	if _ragdoll == null or (_ragdoll.get("bones") as Dictionary).is_empty():
+		return false
+	_fallen = true
+	_steer_target = 0.0
+	if _balance:
+		_balance.set("lean", 0.0)
+	if _tree:
+		_tree.active = false
+	_ragdoll.call("start", v_of)
+	return true
+
+
+## Nollställ ragdollen (ny runda): fysiken släpps och animationen tar tillbaka skelettet.
+func stop_ragdoll() -> void:
+	if _ragdoll:
+		_ragdoll.call("stop")
+	_fallen = false
+	if _tree:
+		_tree.active = true
+		_set_state("ride", 0.0)
+
+
+func ragdoll_active() -> bool:
+	return _ragdoll != null and bool(_ragdoll.get("simulating"))
+
+
+func ragdoll_focus() -> Vector3:
+	return _ragdoll.call("focus_position") if _ragdoll else global_position
+
+
+func ragdoll_velocity() -> Vector3:
+	return _ragdoll.call("body_velocity") if _ragdoll else Vector3.ZERO
+
+
+func ragdoll() -> Node:
+	return _ragdoll
+
+
+## Hoppa in mitt i ett trick (avhopp från en grind börjar vid upphoppet).
+func seek_trick(t: float) -> void:
+	if _tree:
+		_tree.set("parameters/seek/seek_request", t)
+
+
+## Överkroppens lutning mot lodlinjen (fötterna står kvar på däcket).
+func set_lean(angle: float) -> void:
+	if _balance and not _fallen:
+		_balance.set("lean", angle)
+
+
+## Vad som syns just nu: engångsrörelsen om en spelas, annars läget ("cruise" vid åkning).
+func current_animation() -> String:
+	if _shot != "":
+		return _shot
+	return cruise_animation if _state == "ride" else _state

@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_d0mej"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_il1n2"]
+render_priority = 0
+shader = ExtResource("1_d0mej")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.22, 0.3, 0.3, 1)
+shader_parameter/patch_color = Color(0.22, 0.3, 0.3, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_d0mej"]
+top_radius = 0.12
+bottom_radius = 0.16
+height = 0.4
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_il1n2"]
+top_radius = 0.05
+bottom_radius = 0.07
+height = 4.0
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="BoxMesh_kvxff"]
+size = Vector3(1.1, 0.07, 0.07)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a8ehm"]
+top_radius = 0.08
+bottom_radius = 0.26
+height = 0.18
+radial_segments = 10
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kvxff"]
+render_priority = 0
+shader = ExtResource("1_d0mej")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(1, 0.92, 0.75, 1)
+shader_parameter/patch_color = Color(1, 0.92, 0.75, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = Color(1, 0.82, 0.52, 1)
+shader_parameter/emission_energy = 2.240000033378601
+
+[sub_resource type="SphereMesh" id="SphereMesh_vce4a"]
+radius = 0.16
+height = 0.24
+radial_segments = 10
+rings = 5
+
+[node name="LampPost" type="Node3D" unique_id=909051915]
+
+[node name="Base" type="MeshInstance3D" parent="." unique_id=1427455440]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+material_override = SubResource("ShaderMaterial_il1n2")
+mesh = SubResource("CylinderMesh_d0mej")
+
+[node name="Pole" type="MeshInstance3D" parent="." unique_id=107455841]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+material_override = SubResource("ShaderMaterial_il1n2")
+mesh = SubResource("CylinderMesh_il1n2")
+
+[node name="Arm" type="MeshInstance3D" parent="." unique_id=27132805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 4.15, 0)
+material_override = SubResource("ShaderMaterial_il1n2")
+mesh = SubResource("BoxMesh_kvxff")
+
+[node name="Hood" type="MeshInstance3D" parent="." unique_id=1783519980]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 4.08, 0)
+material_override = SubResource("ShaderMaterial_il1n2")
+mesh = SubResource("CylinderMesh_a8ehm")
+
+[node name="Lamp" type="MeshInstance3D" parent="." unique_id=151769057]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 3.94, 0)
+material_override = SubResource("ShaderMaterial_kvxff")
+mesh = SubResource("SphereMesh_vce4a")

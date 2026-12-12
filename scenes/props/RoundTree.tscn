@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_six3u"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_so5j4"]
+render_priority = 0
+shader = ExtResource("1_six3u")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.48, 0.33, 0.22, 1)
+shader_parameter/patch_color = Color(0.48, 0.33, 0.22, 1)
+shader_parameter/patch_amount = null
+shader_parameter/patch_scale = null
+shader_parameter/paint_strength = null
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_six3u"]
+top_radius = 0.18
+bottom_radius = 0.25
+height = 2.4
+radial_segments = 8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wwcsr"]
+render_priority = 0
+shader = ExtResource("1_six3u")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.33, 0.56, 0.25, 1)
+shader_parameter/patch_color = Color(0.58, 0.76, 0.36, 1)
+shader_parameter/patch_amount = 0.45
+shader_parameter/patch_scale = 0.9
+shader_parameter/paint_strength = 0.1
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_wwcsr"]
+radius = 1.5
+height = 2.8
+radial_segments = 12
+rings = 6
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_txoos"]
+render_priority = 0
+shader = ExtResource("1_six3u")
+shader_parameter/shadow_tint = null
+shader_parameter/shadow_light = null
+shader_parameter/band_center = null
+shader_parameter/band_softness = null
+shader_parameter/rim_strength = null
+shader_parameter/albedo = Color(0.4, 0.62, 0.26, 1)
+shader_parameter/patch_color = Color(0.62, 0.8, 0.38, 1)
+shader_parameter/patch_amount = 0.45
+shader_parameter/patch_scale = 0.9
+shader_parameter/paint_strength = 0.1
+shader_parameter/emission_color = null
+shader_parameter/emission_energy = null
+
+[sub_resource type="SphereMesh" id="SphereMesh_eimai"]
+radius = 0.9
+height = 1.6
+radial_segments = 12
+rings = 6
+
+[node name="RoundTree" type="Node3D" unique_id=185570849]
+
+[node name="Trunk" type="MeshInstance3D" parent="." unique_id=351711975]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+material_override = SubResource("ShaderMaterial_so5j4")
+mesh = SubResource("CylinderMesh_six3u")
+
+[node name="Crown" type="MeshInstance3D" parent="." unique_id=1216791239]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+material_override = SubResource("ShaderMaterial_wwcsr")
+mesh = SubResource("SphereMesh_wwcsr")
+
+[node name="Crown2" type="MeshInstance3D" parent="." unique_id=1709745319]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 3.7, 0.4)
+material_override = SubResource("ShaderMaterial_txoos")
+mesh = SubResource("SphereMesh_eimai")
