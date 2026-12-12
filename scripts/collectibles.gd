@@ -230,6 +230,29 @@ func _halo_mesh() -> QuadMesh:
 
 # ---------------------------------------------------------------- objekten
 
+func _wire_mat() -> Material:
+	if not _mats.has("wire"):
+		var wm := StandardMaterial3D.new()
+		wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wm.albedo_color = Color(0.2, 0.18, 0.16)
+		_mats["wire"] = wm
+	return _mats["wire"]
+
+
+## Ett av varje utseende, för shader-uppvärmningen på webben (anroparen frigör noderna).
+func warmup_nodes() -> Array:
+	var out := []
+	for kind in ["lantern", "star", "bulb"]:
+		_new_item(kind, 0.0, 0.0, 0.0, -1)
+		out.append(_items.pop_back()["node"])
+	var wire := MeshInstance3D.new()
+	wire.mesh = _sphere(0.01, 4)
+	wire.material_override = _wire_mat()
+	add_child(wire)
+	out.append(wire)
+	return out
+
+
 func _new_item(kind: String, s: float, lat: float, y: float, group: int) -> void:
 	var root := Node3D.new()
 	add_child(root)
@@ -387,12 +410,7 @@ func _garland(s0: float) -> void:
 	# Tunn tråd mellan lamporna.
 	var wire := MeshInstance3D.new()
 	var im := ImmediateMesh.new()
-	if not _mats.has("wire"):
-		var wm := StandardMaterial3D.new()
-		wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		wm.albedo_color = Color(0.2, 0.18, 0.16)
-		_mats["wire"] = wm
-	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, _mats["wire"])
+	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, _wire_mat())
 	s = a
 	var origin := _pt(a, line_lat, line_h + 0.5)
 	while s <= b + 0.01:

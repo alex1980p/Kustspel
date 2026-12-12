@@ -26,6 +26,7 @@ var _gesture_done := false
 var _steer := 0.0
 var _brake := false
 var _down := {}          # alla fingrar som ligger på skärmen
+var _skip := {}          # fingrar som trycker på en synlig knapp (TouchButtons tar hand om dem)
 
 
 func _ready() -> void:
@@ -39,6 +40,13 @@ func _now() -> float:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
+		if touch.pressed and _on_button(touch.position):
+			_skip[touch.index] = true
+			return
+		if _skip.has(touch.index):
+			if not touch.pressed:
+				_skip.erase(touch.index)
+			return
 		if touch.pressed:
 			_down[touch.index] = true
 		else:
@@ -60,7 +68,7 @@ func _input(event: InputEvent) -> void:
 			_brake = false
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
-		if drag.index != _touch_index:
+		if _skip.has(drag.index) or drag.index != _touch_index:
 			return
 		var d := drag.position - _start
 		# Snabbt svep upp/ner (mer lodrätt än vågrätt) = trick / broms.
@@ -97,6 +105,13 @@ func _input(event: InputEvent) -> void:
 	_player.set("touch_steer", _steer)
 	_player.set("touch_brake", _brake)
 	_player.set("touch_tuck", _down.size() >= 2)
+
+
+func _on_button(pos: Vector2) -> bool:
+	for b in get_tree().get_nodes_in_group("touch_buttons"):
+		if b.claims(pos):
+			return true
+	return false
 
 
 func _screen() -> Vector2:

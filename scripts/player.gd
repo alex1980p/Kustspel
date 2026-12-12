@@ -536,7 +536,7 @@ func _update_loose_board(delta: float) -> void:
 
 
 ## Liten dammpuff av sand/asfaltsdamm.
-func _dust(at: Vector3, strength: float) -> void:
+func _dust(at: Vector3, strength: float) -> CPUParticles3D:
 	var ps := CPUParticles3D.new()
 	ps.one_shot = true
 	ps.explosiveness = 0.92
@@ -583,6 +583,12 @@ func _dust(at: Vector3, strength: float) -> void:
 	ps.global_position = at + Vector3.UP * 0.05
 	ps.emitting = true
 	get_tree().create_timer(ps.lifetime + 0.3).timeout.connect(ps.queue_free)
+	return ps
+
+
+## En dammpuff för shader-uppvärmningen på webben.
+func warmup_nodes() -> Array:
+	return [_dust(global_position, 0.5)]
 
 
 ## Ny runda: ragdollen nollställs, lös bräda och kraschmark tas bort.

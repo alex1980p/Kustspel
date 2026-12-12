@@ -43,6 +43,7 @@ const GRIND_PER_M := {"50-50": 20.0, "Boardslide": 30.0, "Feeble": 26.0}
 
 enum State { MENU, PLAYING, CRASHED, FINISHED }
 const PLATFORM := preload("res://scripts/platform.gd")
+const WARMUP := preload("res://scripts/shader_warmup.gd")
 var state := State.MENU
 var best := 0
 var best_total := 0
@@ -56,6 +57,7 @@ var _player: Node
 var _camera: Node
 var _hud: CanvasLayer
 var _hud_ui: Control          # HUD:ens innehåll (för toning)
+var _touch_buttons: Control   # synliga knappar på mobilen (null på dator)
 var _audio: Node
 var _fade: ColorRect
 var _menu: Control
@@ -96,6 +98,16 @@ var _res_soon: Label
 var _again2_button: Button
 
 
+## Kompilera alla shaders medan startskärmen visas (webben hackar annars första gången
+## något nytt syns). Väntar några bildrutor så att vägen och samlarobjekten hunnit byggas.
+func _start_warmup() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var w: Node = WARMUP.new()
+	add_child(w)
+	w.start(get_parent(), _camera)
+
+
 func _ready() -> void:
 	PLATFORM.apply(get_parent())
 	layer = 10
@@ -103,6 +115,8 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	_player = get_node(player_path)
 	_camera = get_node(camera_path)
+	if PLATFORM.is_compat():
+		_start_warmup.call_deferred()
 	_hud = get_node(hud_path)
 	_hud_ui = _hud.get_child(0)
 	_audio = get_node_or_null(audio_path)
@@ -148,6 +162,8 @@ func _process(delta: float) -> void:
 	if _menu.visible:
 		_start_button.modulate.a = 0.82 + 0.18 * sin(_t * 2.2)
 	_update_combo(delta)
+	if _touch_buttons:
+		_touch_buttons.visible = state == State.PLAYING
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -432,13 +448,21 @@ func _build_ui() -> void:
 	menu_box.add_child(_start_button)
 	var hint_text := "↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans"
 	if PLATFORM.is_mobile():
-		hint_text = "Håll vänster/höger sida: sväng   Tryck: sparka\nSvep upp: ollie   snett höger: kickflip   snett vänster: shove-it\nSvep ner: broms   Två fingrar: tuck\nGrind: hoppa upp på kanten i hög fart, svep för att byta grind"
+		hint_text = "Vänster tumme: pilarna svänger, Broms och Huka (mer fart)\nHöger tumme: Sparka, Ollie, Kickflip och Shove-it\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, pilarna håller balansen"
 	var hint := _label(hint_text, 18, Color(CREAM, 0.9))
 	hint.label_settings.shadow_size = 5
 	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
 	menu_box.add_child(_spacer(18))
 	menu_box.add_child(hint)
 	add_child(_menu)
+	if PLATFORM.is_mobile():
+		var tb_layer := CanvasLayer.new()
+		tb_layer.layer = 5
+		_touch_buttons = preload("res://scripts/touch_buttons.gd").new()
+		_touch_buttons.font = _font
+		_touch_buttons.visible = false
+		tb_layer.add_child(_touch_buttons)
+		add_child(tb_layer)
 
 	# --- Trick-namn som poppar upp en kort stund
 	_trick_label = _label("", 44, CREAM)

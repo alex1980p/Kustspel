@@ -213,6 +213,14 @@ func _place_main(s: float) -> void:
 
 # ---------------------------------------------------------------- vattenpölar
 
+## Ett av varje utseende, för shader-uppvärmningen på webben (anroparen frigör noderna).
+func warmup_nodes() -> Array:
+	var out := [_new_puddle(0.0, 0.0, 0.0, 1.0, 0.6, -1)["node"]]
+	for kind in ["kicker", "funbox", "gap"]:
+		out.append(_new_ramp(0.0, kind)["node"])
+	return out
+
+
 func _new_puddle(s: float, lat: float, k: float, L: float, W: float, alley: int) -> Dictionary:
 	var mi := MeshInstance3D.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
