@@ -184,7 +184,11 @@ func _follow() -> void:
 		# Nere i byn är kameran nära vattnet: skjut kustbyn längre bort, så att den blir en
 		# låg landremsa vid horisonten i stället för en brant sluttning rakt framför bryggan.
 		var far := bay_distance + maxf(0.0, player_s() - 1250.0) * 2.5
-		_bay.global_position = Vector3(p.x, sea_y, p.z - far)
+		# Mot slutet glider kustremsan bort och sjunker undan: där tar de målade bergen
+		# (HorizonBackdrop) över, och annars blev den ett tunt streck vid bergens fot.
+		var sink := maxf(0.0, player_s() - 1250.0) * 0.3
+		_bay.global_position = Vector3(p.x, sea_y - sink, p.z - far)
+		_bay.visible = sink < 60.0
 	for rec in _chunks.values():
 		for r in rec["rocks"]:
 			var road_y: float = world_point(r["s"]).y

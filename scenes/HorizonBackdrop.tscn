@@ -10,6 +10,9 @@
 [sub_resource type="ShaderMaterial" id="Mat_mtn"]
 render_priority = -1
 shader = ExtResource("2_shader")
+shader_parameter/side_fade = 0.07
+shader_parameter/side_slope = 0.22
+shader_parameter/side_haze = 0.35
 shader_parameter/tex = ExtResource("3_mtn")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
 shader_parameter/haze = 0.16

@@ -29,7 +29,7 @@ static func is_compat() -> bool:
 
 ## Andel av gräset som planteras (1 = allt).
 static func grass_density() -> float:
-	return 0.4 if is_mobile() else 1.0
+	return 0.28 if is_mobile() else 1.0
 
 
 static func apply(scene: Node) -> void:
@@ -52,6 +52,8 @@ static func apply(scene: Node) -> void:
 	if env:
 		env.ssao_enabled = false
 		env.ssil_enabled = false
+		# Glöden suddar hela bilden i flera steg varje bildruta: dyrt på mobil, syns knappt.
+		env.glow_enabled = false
 
 
 static var _quality := 1.0

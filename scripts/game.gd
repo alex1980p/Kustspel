@@ -67,6 +67,9 @@ var _distance_label: Label
 var _best_label: Label
 var _start_button: Button
 var _warmup: Node              # shader-uppvärmningen (webben) – startknappen väntar in den
+## Shaders som väl kompilerats ligger kvar tills appen stängs. Vid omstart laddas scenen om
+## men uppvärmningen behövs inte igen (dess rutnät syntes annars mitt i bilden under åket).
+static var _warmed_up := false
 var _again_button: Button
 var _font: SystemFont
 var _t := 0.0
@@ -119,7 +122,8 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	_player = get_node(player_path)
 	_camera = get_node(camera_path)
-	if PLATFORM.is_compat():
+	if PLATFORM.is_compat() and not _warmed_up:
+		_warmed_up = true
 		_start_warmup.call_deferred()
 	_hud = get_node(hud_path)
 	_hud_ui = _hud.get_child(0)
