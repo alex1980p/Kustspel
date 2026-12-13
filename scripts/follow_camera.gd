@@ -42,16 +42,25 @@ const GROUND_LAYER := 1 << 5
 const ALLEY := preload("res://scripts/alley.gd")
 var _lift := 0.0
 var _fov := 62.0
-## 0 = liggande skärm, 1 = smal stående mobilskärm. Kameran backar, lyfts och vidgar
-## synfältet i höjdled så att vägen och åkaren får plats även på en smal skärm.
+## 0 = liggande skärm, 1 = smal stående mobilskärm. På den smala skärmen hänger kameran
+## närmare och lägre bakom åkaren och tittar mer nedåt, så att åkaren syns stort i nederkanten.
 var _pf := 0.0
+## Vägens mittlinje vid åkaren förra bilden: kameran flyttas med åkaren innan den mjukas mot sin plats,
+## så att den inte släpar efter (och åkaren krymper) när farten ökar.
+var _last_tp := Vector3.ZERO
 var _dip := 0.0
 var _dip_v := 0.0
 
 
-const PORTRAIT_BACK := 0.5
-const PORTRAIT_RAISE := 0.7
-const PORTRAIT_FOV := 0.3     # synfältet i höjdled växer med så här stor andel på smal skärm
+const PORTRAIT_BACK := 0.3
+const PORTRAIT_RAISE := -0.3
+const PORTRAIT_FOV := 0.12    # synfältet i höjdled växer med så här stor andel på smal skärm
+const PORTRAIT_LOOK := -1.6   # tittpunkten sänks så här mycket på smal skärm
+
+
+## Punkten på vägens mittlinje där åkaren är (utan hopphöjd och sidled, som mjukas för sig).
+func _anchor() -> Vector3:
+	return _road.world_point(_target.get("distance"), 0.0, 0.0)
 
 
 func _back() -> float:
@@ -92,7 +101,7 @@ func _desired() -> Array:
 		look_lat = ALLEY.center(idx, s + look_ahead * 0.6) + off * 0.4
 	var lift := _lift + _dip
 	var pos: Vector3 = _road.world_point(s - _back() + 0.35 * tk, pos_lat, height + PORTRAIT_RAISE * _pf - 0.45 * tk + lift)
-	var look: Vector3 = _road.world_point(s + look_ahead, look_lat, look_height + 1.5 * _pf + _lift * 0.8)
+	var look: Vector3 = _road.world_point(s + look_ahead, look_lat, look_height + PORTRAIT_LOOK * _pf + _lift * 0.8)
 	return [pos, look]
 
 
@@ -134,14 +143,19 @@ func _physics_process(delta: float) -> void:
 	if _orbit:
 		_update_orbit(delta)
 		return
+	var tp := _anchor()
+	var moved := tp - _last_tp
+	_last_tp = tp
 	if _target.get("ragdoll_active"):
 		_follow_ragdoll(delta)
 		return
 	_update_lift(delta)
 	var d := _desired()
-	# Följer tätare i hög fart, så att åkaren inte blir liten långt fram i bilden.
-	var v: float = _target.get("forward_speed")
-	var t := 1.0 - exp(-follow_speed * maxf(1.0, v / 11.0) * delta)
+	# Flytta med åkaren först; mjukningen tar då bara hand om svängar och höjdändringar.
+	if moved.length() < 5.0:
+		_pos += moved
+		_look_point += moved
+	var t := 1.0 - exp(-follow_speed * delta)
 	var tl := 1.0 - exp(-look_speed * delta)
 	_pos = _pos.lerp(d[0], t)
 	_look_point = _look_point.lerp(d[1], tl)
@@ -232,6 +246,7 @@ func shift_origin(shift: Vector3) -> void:
 	global_position -= shift
 	_pos -= shift
 	_look_point -= shift
+	_last_tp -= shift
 	reset_physics_interpolation()
 
 
@@ -240,6 +255,7 @@ func _snap() -> void:
 	global_position = d[0]
 	_pos = d[0]
 	_look_point = d[1]
+	_last_tp = _anchor()
 	look_at(_look_point)
 	_fov = base_fov
 	reset_physics_interpolation()

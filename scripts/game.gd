@@ -484,7 +484,7 @@ func _build_ui() -> void:
 		add_child(tb_layer)
 		# Sänker grafiken stegvis om telefonen inte hinner med (sparas till nästa gång).
 		add_child(preload("res://scripts/perf_governor.gd").new())
-		# Telefonen på höjden: be om liggande läge och pausa tills dess.
+		# Telefonen på sidan: be om stående läge och pausa tills dess.
 		var rot_layer := CanvasLayer.new()
 		rot_layer.layer = 100
 		rot_layer.process_mode = Node.PROCESS_MODE_ALWAYS
