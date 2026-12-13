@@ -3,7 +3,7 @@
 
     python3 tools/prepare_backdrop.py
 
-- mountains_raw.jpg -> assets/environment/distant_mountains.png
+- mountains_wide.jpg -> assets/environment/distant_mountains.png
 - clouds_raw.jpg    -> assets/environment/cloud_1.png, cloud_2.png, cloud_3.png
 
 Bara den sammanhängande vita bakgrunden som når bildens kanter tas bort (flood fill), så
@@ -33,9 +33,6 @@ def outer_background(dist: np.ndarray, seed_thresh: float) -> np.ndarray:
     edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
     edge = edge[edge != 0]
     return np.isin(labels, edge)
-
-
-MTN_TRIM = 12   # px som klipps bort i bergbildens högra kant (HorizonBackdrop.tscn räknar med det)
 
 
 def cut_out(rgb: np.ndarray, seed_thresh: float, soft_lo: float, soft_hi: float, band: int) -> np.ndarray:
@@ -72,32 +69,11 @@ def crop_to_alpha(rgba: np.ndarray, pad: int) -> np.ndarray:
     return rgba[y0:y1, x0:x1]
 
 
-def slope_right(rgba: np.ndarray, frac: float, trim: int, seed: int = 3) -> np.ndarray:
-    """Målningen är beskuren i höger kant (bakre åsen slutar i en lodrät vägg). Klipp bort
-    den bleka penselkanten och låt den yttersta biten slutta ner mot havet längs en mjuk,
-    lite ojämn bergskam: byn och berget står kvar i full färg, ingen toning."""
-    rgba = rgba[:, : rgba.shape[1] - trim].astype(np.float64)
-    h, w = rgba.shape[:2]
-    n = int(w * frac)
-    t = (np.arange(n) + 0.5) / n                       # 0 där kammen börjar, 1 längst ut
-    rng = np.random.default_rng(seed)
-    wob = np.convolve(rng.normal(0.0, 1.0, n + 30), np.ones(30) / 30.0, mode="same")[15:n + 15]
-    above = (h - 1 - np.arange(h))[:, None].astype(np.float64)   # pixlar ovanför botten
-    # Kammen börjar i åsens egen höjd där och rundar av ner mot havet (S-kurva).
-    col = rgba[:, w - n, 3] > 128
-    h0 = (above[col.nonzero()[0].min(), 0] + 1.0) / h if col.any() else 1.0
-    ss = t * t * (3.0 - 2.0 * t)
-    ridge = np.maximum(h0 * (1.0 - ss) + 0.02 + wob * 0.05 * t * (1.0 - t), 0.0)
-    m = np.clip((ridge[None, :] * h - above) / 1.5 + 0.5, 0.0, 1.0)
-    rgba[:, w - n:, 3] *= m
-    return rgba.round().astype(np.uint8)
-
-
 def mountains() -> None:
-    rgb = np.asarray(Image.open(ROOT / "mountains_raw.jpg").convert("RGB"), dtype=np.float64)
+    # Bred målning där båda ändarna sluttar ner i havet: ingen kant behöver döljas.
+    rgb = np.asarray(Image.open(ROOT / "mountains_wide.jpg").convert("RGB"), dtype=np.float64)
     rgba = cut_out(rgb, seed_thresh=14.0, soft_lo=6.0, soft_hi=40.0, band=3)
     rgba = crop_to_alpha(rgba, pad=4)
-    rgba = slope_right(rgba, frac=0.14, trim=MTN_TRIM)
     Image.fromarray(rgba).save(OUT / "distant_mountains.png", optimize=True)
     print("distant_mountains.png", rgba.shape[1], "x", rgba.shape[0])
 

@@ -10,9 +10,6 @@
 [sub_resource type="ShaderMaterial" id="Mat_mtn"]
 render_priority = -1
 shader = ExtResource("2_shader")
-shader_parameter/side_fade = 0.07
-shader_parameter/side_slope = 0.22
-shader_parameter/side_haze = 0.35
 shader_parameter/tex = ExtResource("3_mtn")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
 shader_parameter/haze = 0.16
@@ -23,8 +20,8 @@ shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
 
 [sub_resource type="QuadMesh" id="Quad_mtn"]
-size = Vector2(1486.6, 337.1)
-center_offset = Vector3(-6.7, 162.5, 0)
+size = Vector2(2630.0, 346.3)
+center_offset = Vector3(440, 167.1, 0)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud1"]
 render_priority = -2
