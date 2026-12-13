@@ -56,6 +56,8 @@ const PORTRAIT_BACK := 0.3
 const PORTRAIT_RAISE := -0.3
 const PORTRAIT_FOV := 0.12    # synfältet i höjdled växer med så här stor andel på smal skärm
 const PORTRAIT_LOOK := -1.6   # tittpunkten sänks så här mycket på smal skärm
+const KEEP_MARGIN := 0.7      # åkaren hålls inom så här stor del av halva bildbredden...
+const KEEP_MARGIN_V := 0.75   # ...och av halva bildhöjden (nederkanten har knapparna)
 
 
 ## Punkten på vägens mittlinje där åkaren är (utan hopphöjd och sidled, som mjukas för sig).
@@ -159,6 +161,7 @@ func _physics_process(delta: float) -> void:
 	var tl := 1.0 - exp(-look_speed * delta)
 	_pos = _pos.lerp(d[0], t)
 	_look_point = _look_point.lerp(d[1], tl)
+	_keep_in_frame()
 	var follow := Transform3D(Basis(), _pos).looking_at(_look_point)
 
 	var turn: float = _target.get("turn_amount")
@@ -176,6 +179,34 @@ func _physics_process(delta: float) -> void:
 	else:
 		global_transform = follow
 		_fov = lerpf(_fov, follow_fov, t)
+
+
+## Mjukningen släpar efter i skarpa svängar, och på en smal stående skärm är bilden bara
+## någon meter bred där åkaren är. Hamnar åkaren för långt ut åt sidan (eller upp/ner, som
+## över grändernas kullar) flyttas kameran och punkten den tittar på tills hen är innanför igen.
+func _keep_in_frame() -> void:
+	var xf := Transform3D(Basis(), _pos).looking_at(_look_point)
+	var vs := get_viewport().get_visible_rect().size
+	var aspect := vs.x / maxf(vs.y, 1.0)
+	var half_h := atan(tan(deg_to_rad(fov) * 0.5) * aspect)     # halva synfältet i sidled
+	var limit := tan(half_h * KEEP_MARGIN)
+	var limit_v := tan(deg_to_rad(fov) * 0.5 * KEEP_MARGIN_V)
+	for h: float in [0.2, 1.4]:                                  # fötterna och huvudet
+		var q: Vector3 = xf.affine_inverse() * (_target.global_position + Vector3.UP * h)
+		var depth := -q.z
+		if depth < 0.5:
+			continue
+		var shift := Vector3.ZERO
+		var over := absf(q.x) - limit * depth
+		if over > 0.0:
+			shift += xf.basis.x * signf(q.x) * over
+		var over_v := absf(q.y) - limit_v * depth
+		if over_v > 0.0:
+			shift += xf.basis.y * signf(q.y) * over_v
+		if shift != Vector3.ZERO:
+			_pos += shift
+			_look_point += shift
+			xf.origin = _pos
 
 
 ## Efter en vurpa: följ kroppen mjukt bakifrån-snett när hon tumlar framåt, utan att gå
