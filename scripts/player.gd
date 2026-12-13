@@ -23,6 +23,7 @@ extends CharacterBody3D
 @export var brake_decel := 5.5          ## Fotbromsens inbromsning (m/s²).
 @export var max_side_speed := 3.6       ## Max sidledsfart vid fullt styrutslag.
 @export var steer_response := 5.0       ## Hur snabbt sidfarten följer styrningen.
+@export var touch_steer_response := 8.0 ## ...när man styr med fingret (snabbare, utan knappar).
 @export var air_control := 0.35         ## Andel styrning i luften.
 @export var edge_margin := 0.45         ## Avstånd från muren/trottoaren.
 @export var board_lean := 0.16          ## Brädans lutning i svängar (radianer).
@@ -76,6 +77,7 @@ signal splashed
 
 ## Styrvärde -1..1 från touch. Sätts av TouchControls.
 var touch_steer := 0.0
+var _touch_steering := false   # styr fingret just nu (snabbare styrsvar)
 ## Touch: fingret svept nedåt och kvarhållet = broms.
 var touch_brake := false
 ## Touch: två fingrar på skärmen = tuck.
@@ -633,7 +635,8 @@ func _physics_process(delta: float) -> void:
 		_update_trick(delta)
 	elif active:
 		steer = Input.get_axis("steer_left", "steer_right")
-		if absf(touch_steer) > absf(steer):
+		_touch_steering = absf(touch_steer) > absf(steer)
+		if _touch_steering:
 			steer = touch_steer
 		if finale:
 			steer *= 0.0 if in_water else air_control
@@ -656,7 +659,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		forward_speed = 0.0
 	var side_max := max_side_speed * (tuck_steer if tucking else 1.0)
-	var response := tuck_steer_response if tucking else steer_response
+	var response := tuck_steer_response if tucking else (touch_steer_response if _touch_steering else steer_response)
 	_side_speed = lerpf(_side_speed, steer * side_max, 1.0 - exp(-response * delta))
 	tuck_amount = lerpf(tuck_amount, 1.0 if tucking else 0.0, 1.0 - exp(-4.0 * delta))
 

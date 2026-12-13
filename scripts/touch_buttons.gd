@@ -1,9 +1,8 @@
 extends Control
-## Synliga touchknappar på mobilen (flera fingrar samtidigt):
-##   nere till höger (som piltangenterna):      Sparka
-##                                         ◀  Broms  ▶   (håll; tummen glider mellan ◀ och ▶)
-##   nere till vänster (som Q/E/Shift/space):  Shove-it | Kickflip
-##                                             Huka     | Ollie
+## Synliga touchknappar på mobilen (flera fingrar samtidigt), nere till vänster
+## (som Q/E/Shift/space):  Shove-it | Kickflip
+##                         Huka     | Ollie
+## Styra, sparka och bromsa görs med fingret på resten av skärmen (touch_controls.gd).
 ## Knapparna trycker spelets vanliga inputs (steer_left, push, ollie...), så de gör exakt
 ## samma sak som tangenterna. Svep och tryck utanför knapparna fungerar som förut.
 
@@ -13,13 +12,9 @@ const WARM := Color(1.0, 0.86, 0.62)
 
 ## [id, text, action, håll?, form]
 const BUTTONS := [
-	["left", "◀", "steer_left", true, "pad"],
-	["right", "▶", "steer_right", true, "pad"],
-	["brake", "Broms", "brake", true, "pad"],
 	["tuck", "Huka", "tuck", true, "round"],
 	["shoveit", "Shove-it", "shoveit", false, "round"],
 	["kickflip", "Kickflip", "kickflip", false, "round"],
-	["push", "Sparka", "push", false, "pad"],
 	["ollie", "Ollie", "ollie", false, "big"],
 ]
 
@@ -45,16 +40,6 @@ func _layout() -> void:
 	var m := u * 0.035
 	var gap := u * 0.018
 	var bottom := s.y - u * 0.07           # luft för hemindikatorn
-	# Höger, som piltangenterna:   [Sparka]
-	#                          [◀] [Broms] [▶]
-	var pw := u * 0.155
-	var bw := u * 0.135
-	var x0 := s.x - m - (pw * 2.0 + bw + gap * 2.0)
-	_rects["left"] = Rect2(x0, bottom - pw, pw, pw)
-	_rects["brake"] = Rect2(x0 + pw + gap, bottom - pw, bw, pw)
-	_rects["right"] = Rect2(x0 + pw + gap + bw + gap, bottom - pw, pw, pw)
-	var ph := u * 0.12
-	_rects["push"] = Rect2(x0 + pw + gap, bottom - pw - gap - ph, bw, ph)
 	# Vänster, som Q/E, Shift och mellanslag:  [Shove-it] [Kickflip]
 	#                                          [Huka]     [Ollie]
 	var big := u * 0.18
@@ -103,15 +88,6 @@ func _input(event: InputEvent) -> void:
 		if not _fingers.has(d.index):
 			return
 		get_viewport().set_input_as_handled()
-		# Tummen kan glida mellan ◀ och ▶ utan att lyftas.
-		var cur: String = _fingers[d.index]
-		if cur == "left" or cur == "right":
-			var other := "right" if cur == "left" else "left"
-			var r: Rect2 = _rects[other]
-			if r.grow(r.size.x * 0.06).has_point(d.position):
-				_release(cur)
-				_fingers[d.index] = other
-				_press(other)
 
 
 func _spec(id: String) -> Array:

@@ -10,7 +10,7 @@ extends Node
 
 @export var player_path: NodePath
 @export var hold_steer := 0.8           ## Styrutslag när man bara håller på ena halvan.
-@export var drag_full_steer := 0.12     ## Andel av skärmbredden för fullt styrutslag vid drag.
+@export var drag_full_steer := 0.085    ## Andel av skärmbredden för fullt styrutslag vid drag.
 @export var drag_threshold := 16.0      ## Pixlar innan en tryckning räknas som drag.
 @export var tap_time := 0.22            ## Kortare tryck än så här (utan drag) = spark.
 @export var swipe_distance := 0.09      ## Andel av skärmhöjden för ett svep upp/ner.

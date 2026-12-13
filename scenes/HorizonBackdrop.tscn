@@ -23,8 +23,8 @@ shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
 
 [sub_resource type="QuadMesh" id="Quad_mtn"]
-size = Vector2(1500.0, 337.1)
-center_offset = Vector3(0, 162.5, 0)
+size = Vector2(1486.6, 337.1)
+center_offset = Vector3(-6.7, 162.5, 0)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud1"]
 render_priority = -2

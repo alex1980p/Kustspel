@@ -13,7 +13,7 @@ uniform float haze_height : hint_range(0.01, 1.0) = 0.35;  // hur högt upp det 
 uniform float bottom_fade : hint_range(0.0, 0.5) = 0.0;    // alfa tonas ut i nedersta delen
 uniform float energy = 1.0;                                 // ljushet (kompenserar exponeringen)
 uniform float opacity : hint_range(0.0, 1.0) = 1.0;
-// Målningen är beskuren i sidorna: kanterna tonas bort längs en sluttning ner mot havet
+// Målningen är beskuren i vänster kant: den tonas bort längs en sluttning ner mot havet
 // (ju högre upp, desto längre från kanten börjar toningen) och går över i dis.
 uniform float side_fade = 0.0;
 uniform float side_slope = 0.0;
@@ -33,7 +33,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(tex, UV);
 	float low = 1.0 - smoothstep(0.0, haze_height, 1.0 - UV.y);   // 1 vid foten, 0 högre upp
-	float edge = min(UV.x, 1.0 - UV.x);
+	float edge = UV.x;    // bara vänster kant: den högra är formad i själva bilden
 	float h = clamp(haze + haze_bottom * low + side_haze * (1.0 - smoothstep(0.0, 0.25, edge)), 0.0, 1.0);
 	ALBEDO = mix(c.rgb, haze_color, h) * energy;
 	float a = c.a * opacity;
