@@ -136,6 +136,8 @@ func setup(index: int, road_path, start_s: float, defer_grass := false) -> void:
 	path = road_path
 	s0 = start_s
 	_index = index
+	if _props == null:
+		_props = $Props       # byggs utanför världen (shader-uppvärmningen): @onready har inte körts
 	_origin = path.pos64(s0)
 	_ensure_materials()
 	if index >= COURSE.LAST_CHUNK:

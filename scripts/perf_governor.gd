@@ -1,6 +1,8 @@
 extends Node
 ## Mobil: håller koll på bildfrekvensen medan man åker och sänker grafiken ett steg i taget
 ## om telefonen inte hinner med. Steget sparas, så att nästa start redan är anpassad.
+## Upplösningen ändras direkt, men skuggorna stängs av först mellan åken: att slå av dem
+## tvingar telefonen att göra om alla shaders, vilket annars fryser bilden mitt i backen.
 ##   0  full kvalitet
 ##   1  lite lägre 3D-upplösning
 ##   2  + inga skuggor
@@ -26,6 +28,7 @@ var _time := 0.0
 var _frames := 0
 var _slow := 0
 var _settle := 3.0           # mät inte direkt efter start eller ett byte
+var _shadows_on := true      # det som faktiskt gäller just nu
 
 
 func _ready() -> void:
@@ -37,11 +40,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if get_tree().paused or get_parent().get("state") != 1:   # 1 = State.PLAYING
+		if _shadows_on != LEVELS[level]["shadows"]:
+			_apply()      # mellan åken (meny, vurpa, mål): nu märks frysningen inte
 		_reset()
 		_settle = maxf(_settle, 1.5)
 		return
 	if level >= LEVELS.size() - 1:
 		return
+	if _shadows_on != LEVELS[level]["shadows"]:
+		return        # väntar på att skuggorna ska slås av mellan åken innan vi mäter vidare
 	if _settle > 0.0:
 		_settle -= delta
 		return
@@ -57,7 +64,7 @@ func _process(delta: float) -> void:
 	if fps < MIN_FPS or slow_share > MAX_SLOW:
 		level += 1
 		print("Prestanda: %.0f bilder/s, %.0f %% ryck – sänker till nivå %d" % [fps, slow_share * 100.0, level])
-		_apply()
+		_apply(true)
 		var cfg := ConfigFile.new()
 		cfg.set_value("perf", "level", level)
 		cfg.save(SAVE_PATH)
@@ -70,9 +77,13 @@ func _reset() -> void:
 	_slow = 0
 
 
-func _apply() -> void:
+## mid_ride = true: ändra allt utom skuggorna (de väntar till nästa paus mellan åken).
+func _apply(mid_ride := false) -> void:
 	var l: Dictionary = LEVELS[level]
 	PLATFORM.set_quality(get_tree().root, l["scale"])
-	for sun in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-		(sun as DirectionalLight3D).shadow_enabled = l["shadows"]
 	Engine.max_fps = l["fps"]
+	if mid_ride and l["shadows"] != _shadows_on:
+		return
+	_shadows_on = l["shadows"]
+	for sun in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		(sun as DirectionalLight3D).shadow_enabled = _shadows_on
