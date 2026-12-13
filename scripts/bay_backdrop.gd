@@ -32,9 +32,10 @@ static func _ss(a: float, b: float, x: float) -> float:
 
 
 ## Strandlinjens x för ett visst z: först vägens stupkust, sedan en bukt som viker in
-## åt höger, och längst bort en halvö som sticker ut åt vänster.
+## åt höger och fortsätter inåt land längst bort (bakom ligger de målade bergen).
 static func coast_x(z: float) -> float:
-	return -60.0 + 135.0 * _ss(-90.0, -320.0, z) - 430.0 * _ss(-430.0, -720.0, z) + 12.0 * sin(z * 0.031)
+	# (Halvön längst bort är borttagen: där är det öppet hav upp till de målade bergen.)
+	return -60.0 + 135.0 * _ss(-90.0, -320.0, z) + 40.0 * _ss(-430.0, -720.0, z) + 12.0 * sin(z * 0.031)
 
 
 static func _noise(x: float, z: float) -> float:
@@ -56,11 +57,12 @@ func height(x: float, z: float) -> float:
 	else:
 		h = 1.9 + (d - 24.0) * 0.30
 		h += _noise(x, z) * 7.0 * minf((d - 24.0) / 40.0, 1.0)
-	# Grön halvö-kulle längst bort.
-	var px := x + 230.0
-	var pz := z + 820.0
-	h += 95.0 * exp(-(px * px + pz * pz) / (2.0 * 130.0 * 130.0)) * _ss(0.0, 30.0, d)
-	return minf(h, 150.0)
+	# Låga strandkullar: bakom dem reser sig de målade bergen (HorizonBackdrop.tscn), så
+	# landet planar ut i stället för att bli en egen hög ås vid horisonten.
+	# (Den gröna halvö-kullen längst bort är borttagen – där står nu bergens klippor.)
+	if h > 12.0:
+		h = 12.0 + (h - 12.0) * 0.12
+	return minf(h, 26.0)
 
 
 # ------------------------------------------------------------ terräng

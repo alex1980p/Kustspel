@@ -252,7 +252,8 @@ func _ignores_scale(root: Node) -> bool:
 			meshes.append((n as MeshInstance3D).mesh)
 		elif n is GPUParticles3D:
 			var gp := n as GPUParticles3D
-			meshes.append_array([gp.draw_pass_1, gp.draw_pass_2, gp.draw_pass_3, gp.draw_pass_4])
+			for k in gp.draw_passes:
+				meshes.append(gp.get_draw_pass_mesh(k))
 		elif n is CPUParticles3D:
 			meshes.append((n as CPUParticles3D).mesh)
 		for me in meshes:

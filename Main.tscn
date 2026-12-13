@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Shader" path="res://shaders/sea.gdshader" id="1_3dxm6"]
-[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="1_03owx"]
 [ext_resource type="Script" path="res://scripts/bay_backdrop.gd" id="3_03owx"]
 [ext_resource type="Script" path="res://scripts/player.gd" id="3_trn2v"]
 [ext_resource type="Script" path="res://scripts/follow_camera.gd" id="4_03owx"]
@@ -18,30 +17,30 @@
 [ext_resource type="Script" path="res://scripts/player_sounds.gd" id="13_psnd"]
 [ext_resource type="Script" path="res://scripts/hazards.gd" id="14_haz"]
 [ext_resource type="Script" path="res://scripts/collectibles.gd" id="15_col"]
+[ext_resource type="PackedScene" path="res://scenes/HorizonBackdrop.tscn" id="16_horizon"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_20pc6"]
-shader = ExtResource("1_03owx")
-shader_parameter/top_color = Color(0.33, 0.58, 0.92, 1)
-shader_parameter/mid_color = Color(0.6, 0.77, 0.95, 1)
-shader_parameter/horizon_color = Color(1, 0.86, 0.74, 1)
-shader_parameter/below_color = null
-shader_parameter/sun_glow_color = null
-shader_parameter/sun_glow = null
-shader_parameter/cloud_light = null
-shader_parameter/cloud_shade = null
-shader_parameter/cloud_sunlit = null
-shader_parameter/cloud_coverage = 0.36
-shader_parameter/cloud_scale = null
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSky_kust"]
+sky_top_color = Color(0.17, 0.43, 0.82, 1)
+sky_horizon_color = Color(0.7, 0.84, 0.94, 1)
+sky_curve = 0.11
+sky_energy_multiplier = 1.0
+ground_bottom_color = Color(0.42, 0.6, 0.78, 1)
+ground_horizon_color = Color(0.7, 0.84, 0.94, 1)
+ground_curve = 0.04
+sun_angle_max = 24.0
+sun_curve = 0.12
 
 [sub_resource type="Sky" id="Sky_5vvyt"]
-sky_material = SubResource("ShaderMaterial_20pc6")
+sky_material = SubResource("ProceduralSky_kust")
 radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_c2ibq"]
 background_mode = 2
 sky = SubResource("Sky_5vvyt")
-ambient_light_source = 3
-ambient_light_energy = 0.6
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.64, 0.9, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.62
 reflected_light_source = 2
 tonemap_mode = 3
 tonemap_exposure = 1.0
@@ -72,9 +71,13 @@ glow_blend_mode = 2
 glow_hdr_threshold = 0.95
 glow_hdr_scale = 2.0
 fog_enabled = true
-fog_light_color = Color(1, 0.86, 0.66, 1)
-fog_sun_scatter = 0.4
-fog_density = 0.0005
+fog_mode = 1
+fog_light_color = Color(0.72, 0.83, 0.93, 1)
+fog_sun_scatter = 0.12
+fog_density = 0.9
+fog_depth_begin = 180.0
+fog_depth_end = 3200.0
+fog_depth_curve = 1.3
 fog_aerial_perspective = 0.4
 fog_sky_affect = 0.3
 adjustment_enabled = true
@@ -297,8 +300,8 @@ environment = SubResource("Environment_c2ibq")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1613638004]
 transform = Transform3D(-0.76604444, -0.43010888, 0.4776843, 0, 0.74314475, 0.6691306, -0.64278764, 0.51258373, -0.56928194, 0, 0, 0)
-light_color = Color(1, 0.8, 0.56, 1)
-light_energy = 1.6
+light_color = Color(1, 0.87, 0.68, 1)
+light_energy = 1.65
 shadow_enabled = true
 shadow_bias = 0.04
 shadow_normal_bias = 1.2
@@ -316,6 +319,10 @@ mesh = SubResource("PlaneMesh_wkp8b")
 
 [node name="Bay" type="Node3D" parent="." unique_id=1395028587]
 script = ExtResource("3_03owx")
+
+[node name="HorizonBackdrop" parent="." instance=ExtResource("16_horizon")]
+camera_path = NodePath("../FollowCamera")
+road_path = NodePath("../Road")
 
 [node name="Road" type="Node3D" parent="." unique_id=1627016169]
 script = ExtResource("4_wkp8b")

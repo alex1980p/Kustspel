@@ -55,9 +55,9 @@ var _dip_v := 0.0
 const PORTRAIT_BACK := 0.3
 const PORTRAIT_RAISE := -0.3
 const PORTRAIT_FOV := 0.12    # synfältet i höjdled växer med så här stor andel på smal skärm
-const PORTRAIT_LOOK := -1.6   # tittpunkten sänks så här mycket på smal skärm
+const PORTRAIT_LOOK := 1.1    # tittpunkten sänks så här mycket på smal skärm
 const KEEP_MARGIN := 0.7      # åkaren hålls inom så här stor del av halva bildbredden...
-const KEEP_MARGIN_V := 0.75   # ...och av halva bildhöjden (nederkanten har knapparna)
+const KEEP_MARGIN_V := 0.82   # ...och av halva bildhöjden (nederkanten har knapparna)
 
 
 ## Punkten på vägens mittlinje där åkaren är (utan hopphöjd och sidled, som mjukas för sig).
