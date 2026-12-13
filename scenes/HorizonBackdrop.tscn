@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/environment/cloud_3.png" id="4_cloud3"]
 
 [sub_resource type="ShaderMaterial" id="Mat_mtn"]
-render_priority = -2
+render_priority = -1
 shader = ExtResource("2_shader")
 shader_parameter/tex = ExtResource("3_mtn")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
@@ -24,13 +24,13 @@ size = Vector2(1500.0, 337.1)
 center_offset = Vector3(0, 162.5, 0)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud1"]
-render_priority = -1
+render_priority = -2
 shader = ExtResource("2_shader")
 shader_parameter/tex = ExtResource("4_cloud1")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
 shader_parameter/haze = 0.06
-shader_parameter/haze_bottom = 0.0
-shader_parameter/haze_height = 0.3
+shader_parameter/haze_bottom = 0.22
+shader_parameter/haze_height = 0.45
 shader_parameter/bottom_fade = 0.0
 shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
@@ -39,13 +39,13 @@ shader_parameter/opacity = 1.0
 size = Vector2(1.000, 0.560)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud2"]
-render_priority = -1
+render_priority = -2
 shader = ExtResource("2_shader")
 shader_parameter/tex = ExtResource("4_cloud2")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
 shader_parameter/haze = 0.06
-shader_parameter/haze_bottom = 0.0
-shader_parameter/haze_height = 0.3
+shader_parameter/haze_bottom = 0.22
+shader_parameter/haze_height = 0.45
 shader_parameter/bottom_fade = 0.0
 shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
@@ -54,13 +54,13 @@ shader_parameter/opacity = 1.0
 size = Vector2(1.000, 0.734)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud3"]
-render_priority = -1
+render_priority = -2
 shader = ExtResource("2_shader")
 shader_parameter/tex = ExtResource("4_cloud3")
 shader_parameter/haze_color = Color(0.74, 0.84, 0.93, 1)
 shader_parameter/haze = 0.06
-shader_parameter/haze_bottom = 0.0
-shader_parameter/haze_height = 0.3
+shader_parameter/haze_bottom = 0.22
+shader_parameter/haze_height = 0.45
 shader_parameter/bottom_fade = 0.0
 shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
@@ -78,52 +78,51 @@ material_override = SubResource("Mat_mtn")
 mesh = SubResource("Quad_mtn")
 
 [node name="Clouds" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -200, 0)
 
 [node name="Cloud1" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(900.0, 0, 0, 0, 900.0, 0, 0, 0, 900.0, -1300.0, 520.0, 500.0)
+transform = Transform3D(900, 0, 0, 0, 900, 0, 0, 0, 900, -1500, 750, -900)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud2")
 mesh = SubResource("Quad_cloud2")
 
 [node name="Cloud2" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(800.0, 0, 0, 0, 800.0, 0, 0, 0, 800.0, 350.0, 640.0, 300.0)
+transform = Transform3D(800, 0, 0, 0, 800, 0, 0, 0, 800, 300, 774, -1200)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud1")
 mesh = SubResource("Quad_cloud1")
 
 [node name="Cloud3" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(1000.0, 0, 0, 0, 1000.0, 0, 0, 0, 1000.0, 1500.0, 430.0, 100.0)
+transform = Transform3D(1100, 0, 0, 0, 1100, 0, 0, 0, 1100, 1800, 820, -1000)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud3")
 mesh = SubResource("Quad_cloud3")
 
 [node name="Cloud4" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(700.0, 0, 0, 0, 700.0, 0, 0, 0, 700.0, -2300.0, 380.0, -300.0)
+transform = Transform3D(700, 0, 0, 0, 700, 0, 0, 0, 700, -2600, 646, -700)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud1")
 mesh = SubResource("Quad_cloud1")
 
 [node name="Cloud5" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(1150.0, 0, 0, 0, 1150.0, 0, 0, 0, 1150.0, -500.0, 900.0, -500.0)
+transform = Transform3D(1300, 0, 0, 0, 1300, 0, 0, 0, 1300, -400, 1260, -1600)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud3")
 mesh = SubResource("Quad_cloud3")
 
 [node name="Cloud6" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(950.0, 0, 0, 0, 950.0, 0, 0, 0, 950.0, 2500.0, 760.0, -700.0)
+transform = Transform3D(1000, 0, 0, 0, 1000, 0, 0, 0, 1000, 2900, 1017, -1400)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud2")
 mesh = SubResource("Quad_cloud2")
 
 [node name="Cloud7" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(750.0, 0, 0, 0, 750.0, 0, 0, 0, 750.0, -1900.0, 1050.0, 800.0)
+transform = Transform3D(900, 0, 0, 0, 900, 0, 0, 0, 900, -2200, 1280, -1100)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud3")
 mesh = SubResource("Quad_cloud3")
 
 [node name="Cloud8" type="MeshInstance3D" parent="Clouds"]
-transform = Transform3D(600.0, 0, 0, 0, 600.0, 0, 0, 0, 600.0, 1000.0, 1150.0, 700.0)
+transform = Transform3D(700, 0, 0, 0, 700, 0, 0, 0, 700, 1200, 1446, -900)
 cast_shadow = 0
 material_override = SubResource("Mat_cloud1")
 mesh = SubResource("Quad_cloud1")

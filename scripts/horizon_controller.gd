@@ -5,14 +5,16 @@ extends Node3D
 ## leder, som kustbyn i bay_backdrop.gd), med foten i havsytans nivå. Man kan alltså aldrig
 ## åka förbi eller in i horisonten. En svag parallax: när kameran rör sig i sidled i förhållande
 ## till vägen följer kulisserna bara med till största delen, så de glider en aning – som
-## något som verkligen ligger långt bort. Molnen driver mycket långsamt i sidled.
+## något som verkligen ligger långt bort. Molnen står bakom bergen (och ritas före dem, så
+## bergen alltid hamnar framför), högt nog att aldrig vila på vattenkanten, och driver
+## mycket långsamt i sidled.
 ##
 ## Billigt på mobil: ett fåtal platta bilder (backdrop.gdshader), ingen ljussättning, inga skuggor.
 
 @export var camera_path: NodePath
 @export var road_path: NodePath
-@export var distance := 2300.0        ## Så långt fram (−Z) bergen står.
-@export var side_offset := 700.0      ## Sidled: + = åt land (höger), så klipporna börjar mitt i bild.
+@export var distance := 1500.0        ## Så långt fram (−Z) bergen står.
+@export var side_offset := 460.0      ## Sidled: + = åt land (höger), så klipporna börjar mitt i bild.
 @export var parallax := 0.06          ## 0 = följer exakt, 1 = står still i världen.
 @export var cloud_drift := 2.2        ## Molnens fart i sidled (meter/sekund på flera km avstånd).
 @export var cloud_span := 5200.0      ## Molnen vandrar inom ±hälften av detta och börjar om.
