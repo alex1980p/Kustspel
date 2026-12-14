@@ -29,6 +29,13 @@ static var LAST_CHUNK := 26
 static var PIER_H := 2.2              ## Bryggdäcket över vattenytan.
 static var TARGET_TIME := 120.0       ## Måltid (s) för tidsbonusen.
 static var ALLEYS := true             ## Genvägar genom kustbyn (alley.gd).
+## Checkpoints (sträcka s). Når man dem inom tiden ger de poäng, och efter en vurpa kan man
+## fortsätta från den senaste (game.gd, checkpoints.gd). Före byn/målrakan, så att allt som
+## startar där (byns publik, mållinjen) fungerar som vanligt.
+static var CHECKPOINTS: Array[float] = [400.0, 800.0, 1150.0]
+## Där åket börjar. Sätts av game.gd innan banan laddas om från en checkpoint (rörs inte av
+## configure(); spelaren läser den när den skapas och game.gd nollställer den sedan).
+static var START_S := 0.0
 
 ## Lutningen (grader) längs banan: brant bergsväg som planar ut genom byn och är plan på kajen.
 static var MOUNTAIN_SLOPE := 17.0
@@ -63,6 +70,7 @@ static func configure(level: String) -> void:
 		CREST_S = 1580.0
 		TARGET_TIME = 110.0
 		ALLEYS = false
+		CHECKPOINTS = [400.0, 800.0, 1150.0]
 		MOUNTAIN_SLOPE = 16.0
 		EASE_START = 1380.0
 		EASE_END = 1560.0
@@ -84,6 +92,7 @@ static func configure(level: String) -> void:
 	CREST_S = NEVER
 	TARGET_TIME = 120.0
 	ALLEYS = true
+	CHECKPOINTS = [400.0, 800.0, 1150.0]
 	MOUNTAIN_SLOPE = 17.0
 	EASE_START = 900.0
 	EASE_END = 1200.0

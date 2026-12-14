@@ -43,6 +43,7 @@ var _spawned := {}
 var _warned := {}
 var _prev_ps := 0.0
 var _mat: ShaderMaterial
+var _began := false
 var _meshes := {}
 
 
@@ -101,6 +102,7 @@ func cow_ahead(s: float, lat: float, dist: float) -> bool:
 
 ## Alla kor bort (nytt åk) och nya sektioner.
 func reset() -> void:
+	_began = false
 	for c in cows:
 		(c["node"] as Node).queue_free()
 	cows.clear()
@@ -137,6 +139,13 @@ func _physics_process(delta: float) -> void:
 	if _road == null or _player == null:
 		return
 	var ps: float = _road.player_s()    # nytt åk: hazards.gd anropar reset()
+	if not _began:
+		# Start från en checkpoint: sektionerna bakom spelaren är redan passerade.
+		_began = true
+		for i in section_s.size():
+			if section_s[i] < ps + 30.0:
+				_spawned[i] = true
+				_warned[i] = true
 	# Sektionerna: en ko eller två dyker upp en bit fram, med en varning först.
 	for i in section_s.size():
 		var s0: float = section_s[i]

@@ -23,6 +23,8 @@ var _flow_mult := 1
 var _flow_frac := 0.0
 var _flow_a := 0.0
 var _margin: Control
+var _cp_pill: PanelContainer
+var _cp_label: Label
 
 @onready var _label: Label = %DistanceLabel
 
@@ -58,6 +60,13 @@ func _ready() -> void:
 	_time_label = pill3.get_child(0)
 	_time_label.label_settings = _score_label.label_settings
 	_time_label.text = "0:00.0"
+	# Checkpoint-pill: tiden kvar till nästa checkpoint (game.gd), dold när ingen återstår.
+	_cp_pill = pill2.duplicate()
+	col.add_child(_cp_pill)
+	_cp_label = _cp_pill.get_child(0)
+	_cp_label.label_settings = _score_label.label_settings.duplicate()
+	_cp_label.label_settings.font_size = 20
+	_cp_pill.visible = false
 	_margin = margin
 	_build_right(pill2)
 
@@ -152,6 +161,15 @@ static func format_time(t: float) -> String:
 	var tenths := int(floor(t * 10.0))
 	@warning_ignore("integer_division")
 	return "%d:%02d.%d" % [tenths / 600, (tenths / 10) % 60, tenths % 10]
+
+
+## Nästa checkpoint: text ("" = dölj) och hur bråttom det är (0..1, färgen går mot rött).
+func set_checkpoint(text: String, urgency := 0.0) -> void:
+	if _cp_pill == null:
+		return
+	_cp_pill.visible = text != ""
+	_cp_label.text = text
+	_cp_label.label_settings.font_color = Color(1.0, 0.97, 0.90).lerp(Color(1.0, 0.55, 0.42), urgency)
 
 
 func set_score(n: int) -> void:

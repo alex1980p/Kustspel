@@ -212,7 +212,10 @@ func _update_wings(ps: float) -> void:
 		if m:
 			(m as ShaderMaterial).set_shader_parameter("end_s", horizon - 40.0)
 	var built := 0
+	# Start från en checkpoint: hoppa över bandstyckena långt bakom spelaren.
+	var behind := floorf(ps / SEG_LEN) * SEG_LEN - SEG_LEN
 	for i in LAYERS.size():
+		_layer_next[i] = maxf(_layer_next[i], behind)
 		while _layer_next[i] < horizon and built < 2:     # högst några per bildruta
 			_build_band(i, _layer_next[i])
 			_layer_next[i] += SEG_LEN

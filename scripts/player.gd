@@ -90,7 +90,7 @@ var tuck_amount := 0.0
 ## Sidodrift utåt i kurvor (m/s), för kamera/test.
 var drift := 0.0
 ## Hur långt spelaren har åkt längs vägen (meter) = sträckan s på vägkurvan.
-var distance := 0.0
+var distance := COURSE.START_S     # 0 = banans början, annars en checkpoint (game.gd)
 ## Sidoläge från vägens mitt (m), höger = +.
 var lateral := 0.0
 ## Aktuell fart framåt (m/s).

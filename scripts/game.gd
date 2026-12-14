@@ -106,6 +106,16 @@ var _res_stars: Array[Label] = []
 var _res_buttons: HBoxContainer
 var _res_soon: Label
 var _again2_button: Button
+## Checkpoints (COURSE.CHECKPOINTS): poäng om man når dem inom tiden, och efter en vurpa kan man
+## fortsätta från den senaste. `resume` överlever omladdningen av banan (static) och håller
+## läget när checkpointen nåddes: {idx, s, score, run_time, lanterns}. Tom = börja från början.
+static var resume := {}
+@export var checkpoint_points := 500          ## Poäng för att nå en checkpoint i tid...
+@export var checkpoint_second_points := 50    ## ...plus så här mycket per sekund som blev över.
+var cp_next := 0                              ## Nästa checkpoint att nå (index).
+var _checkpoints: Node3D                      # portarna (checkpoints.gd)
+var _cp_button: Button                        # "Fortsätt från checkpoint" efter en vurpa
+var _cp_sub: Label                            # raden under checkpoint-bannern
 var _guide: Control             # styrguiden (controls_guide.gd) på startskärmen
 var _corner: CanvasLayer        # musik på/av + meny (game_menu.gd)
 const GUIDE := preload("res://scripts/controls_guide.gd")
@@ -150,9 +160,20 @@ func _ready() -> void:
 	_load_best()
 	_build_ui()
 	_build_results()
+	var resumed := not resume.is_empty()
+	if resumed:
+		score = int(resume["score"])
+		run_time = float(resume["run_time"])
+		cp_next = int(resume["idx"]) + 1
+		_hud.call("set_score", score)
+		_hud.call("set_time", run_time)
+	Course.START_S = 0.0           # spelaren har redan läst den (se course.gd)
+	_setup_checkpoints.call_deferred(resumed)
 
 	if skip_menu or quick_start:
 		quick_start = false
+		if resumed:
+			_popup("Checkpoint %d" % cp_next)
 		_menu.visible = false
 		_fade.color = Color(HAZE, 1.0)
 		create_tween().tween_property(_fade, "color:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
@@ -213,7 +234,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif (state == State.CRASHED and _over.visible and _over.modulate.a > 0.6) \
 			or (state == State.FINISHED and _results.visible and _res_buttons.modulate.a > 0.6):
 		if event.is_action_pressed("ui_accept"):
-			restart()
+			if state == State.CRASHED and not resume.is_empty():
+				restart_from_checkpoint()
+			else:
+				restart()
 			get_viewport().set_input_as_handled()
 
 
@@ -264,6 +288,10 @@ func _on_crashed(_side: float) -> void:
 	_distance_label.text = "%s m" % _thousands(dist)
 	_best_label.text = "Nytt rekord!" if new_best and dist > 0 else "Bästa: %s m" % _thousands(best)
 	_best_label.text += "   ·   %s poäng" % _thousands(score)
+	_cp_button.visible = not resume.is_empty()
+	if _cp_button.visible:
+		_cp_button.text = "Fortsätt från checkpoint %d" % (int(resume["idx"]) + 1)
+	_again_button.text = "Börja om" if _cp_button.visible else "Åk igen"
 
 	# Vänta tills hon landat (ragdollen), sedan ca 2 s innan "Åk igen" tonar fram.
 	var waited := 0.0
@@ -278,7 +306,7 @@ func _on_crashed(_side: float) -> void:
 	tw.parallel().tween_property(_hud_ui, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(func():
 		_over.visible = true
-		_again_button.grab_focus())
+		(_cp_button if _cp_button.visible else _again_button).grab_focus())
 	tw.tween_property(_over, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 
 
@@ -471,6 +499,20 @@ func _update_combo(delta: float) -> void:
 func restart() -> void:
 	if state != State.CRASHED and state != State.FINISHED:
 		return
+	resume = {}            # från början
+	_reload()
+
+
+## Efter en vurpa: ladda om banan och börja vid den senaste checkpointen, med poängen,
+## tiden och lyktorna som de var där.
+func restart_from_checkpoint() -> void:
+	if state != State.CRASHED or resume.is_empty():
+		return
+	Course.START_S = float(resume["s"])
+	_reload()
+
+
+func _reload() -> void:
 	state = State.MENU     # förhindra dubbeltryck
 	Engine.time_scale = 1.0
 	var tw := create_tween().set_ignore_time_scale(true)
@@ -654,6 +696,13 @@ func _build_ui() -> void:
 	box.add_child(_spacer(40))
 	_again_button = _pill_button("Åk igen")
 	_again_button.pressed.connect(restart)
+	_cp_button = _pill_button("Fortsätt från checkpoint")
+	_cp_button.custom_minimum_size.x = 420
+	_cp_button.pivot_offset = _cp_button.custom_minimum_size * 0.5
+	_cp_button.pressed.connect(restart_from_checkpoint)
+	_cp_button.visible = false
+	box.add_child(_cp_button)
+	box.add_child(_spacer(14))
 	box.add_child(_again_button)
 	add_child(_over)
 
@@ -672,6 +721,7 @@ func _place_guide() -> void:
 ## Från pausmenyn: tona bort och ladda om banan – direkt på (Börja om) eller till startskärmen
 ## med banvalet (Byt bana).
 func leave(to_start_screen: bool) -> void:
+	resume = {}
 	state = State.MENU
 	_switching_level = true
 	Engine.time_scale = 1.0
@@ -852,6 +902,76 @@ static func _thousands(n: int) -> String:
 	return out
 
 
+# ---------------------------------------------------------------- checkpoints
+
+## Portarna på vägen; vid start från en checkpoint visas de passerade som klarade och
+## lyktorna återställs.
+func _setup_checkpoints(resumed: bool) -> void:
+	_checkpoints = preload("res://scripts/checkpoints.gd").new()
+	_checkpoints.setup(_player.get("road"), _player)
+	get_parent().add_child(_checkpoints)
+	if resumed:
+		_checkpoints.mark_done(int(resume["idx"]))
+		var col := get_parent().get_node_or_null("Collectibles")
+		if col:
+			col.set("collected", int(resume.get("lanterns", 0)))
+			if col.has_method("_update_hud"):
+				col.call("_update_hud")
+
+
+## Tidsgränsen för checkpoint i (s från start): banans måltid i proportion till sträckan,
+## lite marginal, avrundat uppåt till hela 5 sekunder.
+func checkpoint_limit(i: int) -> float:
+	var frac: float = Course.CHECKPOINTS[i] / Course.FINISH_S
+	return ceilf(Course.TARGET_TIME * frac * 1.05 / 5.0) * 5.0
+
+
+func _update_checkpoints() -> void:
+	var list: Array[float] = Course.CHECKPOINTS
+	var d: float = _player.get("distance")
+	while cp_next < list.size() and d >= list[cp_next]:
+		_reach_checkpoint(cp_next)
+		cp_next += 1
+	if cp_next >= list.size():
+		_hud.call("set_checkpoint", "")
+		return
+	var left := checkpoint_limit(cp_next) - run_time
+	if left > 0.0:
+		_hud.call("set_checkpoint", "Checkpoint %d  ·  %d s" % [cp_next + 1, int(ceilf(left))],
+				1.0 - smoothstep(3.0, 10.0, left))
+	else:
+		_hud.call("set_checkpoint", "Checkpoint %d  ·  för sent" % (cp_next + 1), 0.0)
+
+
+func _reach_checkpoint(i: int) -> void:
+	var left := checkpoint_limit(i) - run_time
+	var in_time := left >= 0.0
+	var pts := 0
+	if in_time:
+		pts = checkpoint_points + checkpoint_second_points * int(floorf(left))
+		score += pts
+		_hud.call("set_score", score)
+	var col := get_parent().get_node_or_null("Collectibles")
+	resume = {"idx": i, "s": Course.CHECKPOINTS[i], "score": score, "run_time": run_time,
+		"lanterns": int(col.get("collected")) if col else 0}
+	if _checkpoints:
+		_checkpoints.mark(i, in_time)
+	_banner.text = "Checkpoint %d!" % (i + 1)
+	_cp_sub.text = ("+%s poäng" % _thousands(pts)) if in_time else "För sent – men du kan fortsätta härifrån"
+	_cp_sub.label_settings.font_color = Color(1.0, 0.9, 0.55) if in_time else Color(CREAM, 0.92)
+	_banner.modulate.a = 0.0
+	_banner.scale = Vector2.ONE * 0.85
+	_banner.pivot_offset = Vector2(get_viewport().get_visible_rect().size.x * 0.5, 40)
+	_cp_sub.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(_banner, "modulate:a", 1.0, 0.3)
+	tw.parallel().tween_property(_cp_sub, "modulate:a", 1.0, 0.3)
+	tw.parallel().tween_property(_banner, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.4)
+	tw.tween_property(_banner, "modulate:a", 0.0, 0.5)
+	tw.parallel().tween_property(_cp_sub, "modulate:a", 0.0, 0.5)
+
+
 # ---------------------------------------------------------------- byn och målgången
 
 ## Tidtagningen: tiden räknas i speltid (slowmotion påverkar inte – den börjar först efter mål).
@@ -859,6 +979,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.PLAYING and _player.get("active") and not finished:
 		run_time += delta
 		_hud.call("set_time", run_time)
+		_update_checkpoints()
 
 
 ## Publiken (CrowdGroup) jublar: Crowd Hype-bonus direkt in i poängen.
@@ -912,6 +1033,8 @@ func _on_splashed() -> void:
 func finish_run() -> void:
 	if state != State.PLAYING:
 		return
+	resume = {}
+	_hud.call("set_checkpoint", "")
 	if not finished:                  # (kan inte hända på banan, men ändå)
 		finish_line_crossed(0.0)
 	state = State.FINISHED
@@ -1012,6 +1135,15 @@ func _build_results() -> void:
 	_hype_label.anchor_bottom = 0.13
 	_hype_label.modulate.a = 0.0
 	add_child(_hype_label)
+	_cp_sub = _label("", 30, CREAM)
+	_cp_sub.label_settings.shadow_size = 7
+	_cp_sub.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
+	_cp_sub.anchor_left = 0.0
+	_cp_sub.anchor_right = 1.0
+	_cp_sub.anchor_top = 0.44
+	_cp_sub.anchor_bottom = 0.44
+	_cp_sub.modulate.a = 0.0
+	add_child(_cp_sub)
 
 	# Resultatmenyn.
 	_results = _full_rect()

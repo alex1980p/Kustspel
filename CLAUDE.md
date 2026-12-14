@@ -54,6 +54,13 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
 - **Spelflöde:** `game.gd` (grupp `game`): startskärm med banval → åk → mål/game over.
   `finish_run()` avslutar. Rekord sparas per bana i `user://kustskate.cfg`
   (sektion `score` för kusten, `score_<bana>` annars).
+- **Checkpoints:** `COURSE.CHECKPOINTS` (400/800/1150 m på båda banorna, före byn/målrakan).
+  `game.gd`: tidsgräns = måltiden i proportion till sträckan (+5 %, uppåt till 5 s), poäng
+  `checkpoint_points` + `checkpoint_second_points`/sekund kvar; HUD-pill med nedräkning.
+  Läget sparas i `static var resume` (s, poäng, tid, lyktor). Efter en vurpa: "Fortsätt från
+  checkpoint" sätter `COURSE.START_S` och laddar om banan; spelaren börjar där (`distance`
+  initieras från START_S). Börja om/Byt bana/mål rensar läget. Portarna: `checkpoints.gd`.
+  Allt som följer spelaren måste klara start mitt på banan (kulissband, kor, hinder).
 - **Meny och ljud:** `game_menu.gd` (CanvasLayer, går även i paus): musik på/av och menyknapp
   uppe till höger; menyn pausar och erbjuder Fortsätt / Börja om / Byt bana (`game.leave()`),
   Esc öppnar den. Musikvalet sparas i `user://kustskate.cfg` (sektion `settings`, `audio.gd`
@@ -126,7 +133,8 @@ Godot --headless --path . --export-release "Web" build/web/index.html
 - Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
   Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks|obstacles`,
-  `test_buttons -- --mobile`, `test_menu -- alpine|coast`.
+  `test_buttons -- --mobile`, `test_menu -- alpine|coast`,
+  `test_checkpoint -- alpine|coast`.
   `render_menu.gd` (env SCENE) tar bilder av startskärmen, åket och pausmenyn.
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
