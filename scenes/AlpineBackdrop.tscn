@@ -2,7 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/alpine_backdrop.gd" id="1_ctrl"]
 [ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="2_shader"]
-[ext_resource type="Texture2D" path="res://assets/alpine/mountain_panorama.png" id="3_mtn"]
+[ext_resource type="Texture2D" path="res://assets/alpine/alpine_mountain.png" id="3_mtn"]
+[ext_resource type="Texture2D" path="res://assets/alpine/mountain_panorama.png" id="3_ring"]
 [ext_resource type="Texture2D" path="res://assets/environment/cloud_1.png" id="4_cloud1"]
 [ext_resource type="Texture2D" path="res://assets/environment/cloud_2.png" id="4_cloud2"]
 [ext_resource type="Texture2D" path="res://assets/environment/cloud_3.png" id="4_cloud3"]
@@ -26,16 +27,16 @@ render_priority = -1
 shader = ExtResource("2_shader")
 shader_parameter/tex = ExtResource("3_mtn")
 shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
-shader_parameter/haze = 0.07
-shader_parameter/haze_bottom = 0.28
+shader_parameter/haze = 0.05
+shader_parameter/haze_bottom = 0.15
 shader_parameter/haze_height = 0.42
 shader_parameter/bottom_fade = 0.0
 shader_parameter/energy = 1.0
 shader_parameter/opacity = 1.0
 
 [sub_resource type="QuadMesh" id="Quad_mtn"]
-size = Vector2(4600.0, 981.2)
-center_offset = Vector3(0, 490.6, 0)
+size = Vector2(4600.0, 1120.1)
+center_offset = Vector3(0, 560.0, 0)
 
 [sub_resource type="ShaderMaterial" id="Mat_cloud1"]
 render_priority = -2
@@ -86,6 +87,7 @@ size = Vector2(1.000, 0.401)
 script = ExtResource("1_ctrl")
 cliff_textures = Array[Texture2D]([ExtResource("6_cliff")])
 hill_textures = Array[Texture2D]([ExtResource("6_hill1"), ExtResource("6_hill2")])
+ring_texture = ExtResource("3_ring")
 
 [node name="Valley" type="MeshInstance3D" parent="."]
 cast_shadow = 0

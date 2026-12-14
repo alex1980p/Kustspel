@@ -6,15 +6,16 @@
 Originalen ligger i assets/alpine/source/ (mappen har en .gdignore, så Godot importerar dem
 inte och de följer inte med i spelet).
 
-- mountain_panorama_raw.jpg -> assets/alpine/mountain_panorama.png  (bergskedjan vid horisonten)
+- village_panorama_raw.jpg  -> assets/alpine/alpine_mountain.png    (berget med byn, mitt fram)
+- mountain_panorama_raw.jpg -> assets/alpine/mountain_panorama.png  (bergsringen runt horisonten)
 - cliff_strip_raw.jpg       -> assets/alpine/cliff_strip.png       (kulisser på bergsidan, höger)
 - hill_strip_1/2_raw.jpg    -> assets/alpine/hill_strip_1/2.png    (kulisser på dalsidan, vänster)
 - valley_map_raw.jpg        -> assets/alpine/valley_map.jpg        (dalbotten ovanifrån)
 - Molnen finns redan som assets/environment/cloud_1..3.png (tools/prepare_backdrop.py).
 
 Bara den vita bakgrunden som hänger ihop med bildens kanter tas bort (flood fill), så snön på
-topparna blir kvar. Remsornas sidor tonas mjukt ut: kulisserna står omlott längs vägen och
-smälter då ihop utan synliga skarvar.
+topparna blir kvar. Panoramat och remsorna får inga tonade sidor: de upprepas speglade i spelet
+(varannan gång spegelvänd), så att kanterna alltid möts utan skarv.
 """
 import shutil
 import sys
@@ -53,9 +54,11 @@ def prepare(raw: str, out: str, side_fade: float, bottom_fade: float) -> None:
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (SRC / ".gdignore").touch()
-    prepare("mountain_panorama_raw.jpg", "mountain_panorama.png", 0.12, 0.35)
-    prepare("cliff_strip_raw.jpg", "cliff_strip.png", 0.14, 0.10)
-    prepare("hill_strip_1_raw.jpg", "hill_strip_1.png", 0.14, 0.10)
-    prepare("hill_strip_2_raw.jpg", "hill_strip_2.png", 0.14, 0.10)
+    # Byberget: bred målning som sluttar ner åt båda sidor; foten går över i dis och dalbotten.
+    prepare("village_panorama_raw.jpg", "alpine_mountain.png", 0.04, 0.08)
+    prepare("mountain_panorama_raw.jpg", "mountain_panorama.png", 0.0, 0.35)
+    prepare("cliff_strip_raw.jpg", "cliff_strip.png", 0.0, 0.10)
+    prepare("hill_strip_1_raw.jpg", "hill_strip_1.png", 0.0, 0.10)
+    prepare("hill_strip_2_raw.jpg", "hill_strip_2.png", 0.0, 0.10)
     shutil.copyfile(SRC / "valley_map_raw.jpg", OUT / "valley_map.jpg")
     print("valley_map.jpg kopierad")

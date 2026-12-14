@@ -4,16 +4,17 @@ extends Node3D
 ## mobilen orkar 60 FPS – djupet kommer från lagren, parallaxen och dimman.
 ##
 ##   Valley    dalbotten (valley_map.jpg, speglad upprepning i shaders/valley.gdshader) som
-##             ett stort, lätt lutande plan ~110 m under vägen. Följer spelaren med parallax (rör sig bara med en del av farten), så
-##             den känns långt borta. Den vanliga dimman tonar den mot himlen.
-##   Wings     kulisser längs vägen: klippremsan (cliff_strip.png) på bergsidan till höger,
-##             kullremsorna (hill_strip_1/2.png) på dalsidan till vänster, i tre djuplager.
-##             Remsorna har mjukt tonade sidor och står omlott, så de flyter ihop till ett
-##             sammanhängande landskap. Bild, spegling och höjd varierar per kuliss, så samma
-##             motiv inte återkommer i takt. De står på riktiga platser längs vägen (äkta
-##             parallax) och flyttas fram när man åkt förbi.
-##   Far       bergskedjan (mountain_panorama.png) och molnen långt fram, som följer kameran på
-##             fast avstånd (man kommer aldrig närmare horisonten). Molnen driver långsamt.
+##             ett stort, lätt lutande plan ~110 m under vägen. Följer spelaren med parallax
+##             (rör sig bara med en del av farten), så den känns långt borta.
+##   Wings     sidobergen: obrutna band längs vägen, i tre djup på varje sida – klippremsan
+##             (cliff_strip.png) på bergsidan till höger, kullremsorna (hill_strip_1/2.png) på
+##             dalsidan till vänster. Bilden upprepas speglad (shaders/painted_strip.gdshader),
+##             så bandet tar aldrig slut och byts aldrig ut. Banden följer en utjämnad version
+##             av vägen (inga tvära kurvor) och står på riktiga platser: äkta parallax.
+##   Ring      bergskedjan (mountain_panorama.png) runt hela horisonten, på insidan av en
+##             cylinder som följer kameran (shaders/horizon_ring.gdshader).
+##   Far       berget med byn (alpine_mountain.png) mitt fram och molnen, som följer kameran
+##             på fast avstånd (man kommer aldrig närmare horisonten). Molnen driver långsamt.
 
 const COURSE := preload("res://scripts/course.gd")
 const ROAD_PATH := preload("res://scripts/road_path.gd")
@@ -27,27 +28,34 @@ const PLATFORM := preload("res://scripts/platform.gd")
 @export var valley_parallax := 0.5          ## 0 = står still i världen, 1 = följer helt med.
 @export var valley_ahead := 520.0           ## Planets mitt ligger så här långt fram vid start.
 @export_group("Horisonten")
-@export var far_distance := 3000.0          ## Berget står så här långt fram (−Z).
-@export var far_drop := 720.0               ## Bergskedjans fot under vägen (går över i dis).
+@export var far_distance := 2900.0          ## Byberget står så här långt fram (−Z).
+@export var far_drop := 330.0               ## Bybergets fot under vägen (byn vid dalens horisont).
 @export var far_side := 0.0
 @export var cloud_drift := 2.6              ## Molnens fart i sidled (m/s på flera km avstånd).
 @export var cloud_span := 5600.0
+@export var ring_texture: Texture2D
+@export var ring_radius := 3000.0           ## Bergsringen runt kameran (bakom byberget).
+@export var ring_drop := 640.0              ## Ringens fot under vägen (går över i dis).
+@export var ring_tiles := 3                 ## Panoramat varvet runt: färre = större berg.
 @export_group("Kulisser")
 @export var cliff_textures: Array[Texture2D] = []    ## Bergsidan (höger).
 @export var hill_textures: Array[Texture2D] = []     ## Dalsidan (vänster).
-@export var wings_ahead := 900.0            ## Kulisser läggs ut så här långt fram.
+@export var wings_ahead := 1000.0           ## Sidobergen byggs ut så här långt fram.
 
-## Kulisslagren: [sida (+1 höger/-1 vänster), sidoläge (m), avstånd mellan (m), bredd (m),
-## fot under vägen (m), vridning in mot vägen (grader)]. Närmast först.
-## Avståndet är kortare än bredden: grannarna överlappar, och de tonade sidorna döljer skarven.
+## Sidobergens band: [sida (+1 höger/-1 vänster), sidoläge från den utjämnade vägen (m),
+## bildbredd längs vägen (m), fot under vägen (m), bild (index i cliff/hill_textures)].
+## Närmast först. Längre bort: större bild, så att bortre band sticker upp bakom de närmare.
 const LAYERS := [
-	[1.0, 110.0, 170.0, 280.0, 20.0, 26.0],
-	[1.0, 200.0, 280.0, 460.0, 60.0, 18.0],
-	[1.0, 330.0, 420.0, 720.0, 120.0, 12.0],
-	[-1.0, 100.0, 170.0, 280.0, 120.0, 26.0],
-	[-1.0, 200.0, 290.0, 480.0, 170.0, 16.0],
-	[-1.0, 340.0, 430.0, 760.0, 240.0, 10.0],
+	[1.0, 130.0, 420.0, 40.0, 0],
+	[1.0, 240.0, 720.0, 50.0, 0],
+	[1.0, 400.0, 1300.0, 70.0, 0],
+	[-1.0, 125.0, 480.0, 110.0, 0],
+	[-1.0, 240.0, 820.0, 150.0, 1],
+	[-1.0, 400.0, 1300.0, 220.0, 0],
 ]
+const SEG_LEN := 240.0      # ett bandstycke (en mesh) per så här många meter
+const STEP := 10.0          # punkter längs bandet
+const SMOOTH := 160.0       # vägen utjämnas över ±så här många meter
 
 var _camera: Node3D
 var _road: Node
@@ -59,9 +67,12 @@ var _cloud_x: Array[float] = []
 var _cloud_speed: Array[float] = []
 var _valley_anchor := Vector3.ZERO
 var _anchor_set := false
-var _wing_looks := {}                 # sida -> [[material, mesh], ...]
-var _layer_next: Array[float] = []    # nästa sträcka att ställa en kuliss på, per lager
-var _wings: Array = []                # {node, s}
+var _ring: MeshInstance3D
+var _layer_mats: Array = []           # ShaderMaterial (eller null) per band
+var _layer_aspect: Array[float] = []
+var _layer_next: Array[float] = []    # nästa bandstyckes början, per band
+var _wings: Array = []                # {node, s_end}
+var _frame_cache := {}                # int(s / STEP) -> [utjämnad vägpunkt, höger]
 
 
 func _ready() -> void:
@@ -83,9 +94,10 @@ func _ready() -> void:
 			m.set_shader_parameter("energy", energy * float(m.get_meta("energy", 1.0)))
 	_build_wing_materials()
 	for i in LAYERS.size():
-		_layer_next.append(-140.0 + float(i) * 17.0)
+		_layer_next.append(-240.0)
+	_build_ring(energy)
 	if PLATFORM.is_mobile():
-		wings_ahead = 700.0
+		wings_ahead = 800.0
 
 
 func _process(delta: float) -> void:
@@ -127,107 +139,140 @@ func _follow_far(center: Vector3) -> void:
 	var x := cam.x - (cam.x - center.x) * 0.06
 	var z := cam.z - (cam.z - center.z) * 0.06
 	_far.global_position = Vector3(x + far_side, center.y - far_drop, z - far_distance)
+	if _ring:
+		_ring.global_position = Vector3(x, center.y - ring_drop, z)
 
 
-# ---------------------------------------------------------------- kulisser
+## Cylindern för bergsringen: insidan mot kameran, panoramat ring_tiles gånger varvet runt.
+## Varvet börjar och slutar rakt fram (−Z), bakom byberget: där möts panoramats två låga
+## ändar (med udda antal kopior är de olika ändar, men skarven syns aldrig bakom byberget).
+## Med tre kopior står ringens höga toppar snett åt sidorna (±60°) och rakt bakåt.
+func _build_ring(energy: float) -> void:
+	if ring_texture == null:
+		return
+	var arc := TAU * ring_radius / float(ring_tiles)
+	var h := arc * float(ring_texture.get_height()) / float(ring_texture.get_width())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 96
+	for i in n:
+		var a0 := TAU * float(i) / n
+		var a1 := TAU * float(i + 1) / n
+		var p0 := Vector3(sin(a0), 0.0, -cos(a0)) * ring_radius
+		var p1 := Vector3(sin(a1), 0.0, -cos(a1)) * ring_radius
+		var u0 := float(i) / n * ring_tiles
+		var u1 := float(i + 1) / n * ring_tiles
+		var up := Vector3.UP * h
+		for v in [[p0, u0, 1.0], [p1, u1, 1.0], [p1 + up, u1, 0.0], [p0, u0, 1.0], [p1 + up, u1, 0.0], [p0 + up, u0, 0.0]]:
+			st.set_uv(Vector2(v[1], v[2]))
+			st.add_vertex(v[0])
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/horizon_ring.gdshader")
+	m.set_shader_parameter("tex", ring_texture)
+	m.set_shader_parameter("energy", energy)
+	m.render_priority = -3          # bakom byberget och molnen
+	_ring = MeshInstance3D.new()
+	_ring.name = "Ring"
+	_ring.mesh = st.commit()
+	_ring.material_override = m
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.extra_cull_margin = ring_radius
+	add_child(_ring)
+
+
+# ---------------------------------------------------------------- sidobergen
 
 func _build_wing_materials() -> void:
-	for side in [1.0, -1.0]:
-		var looks := []
-		for tex: Texture2D in (cliff_textures if side > 0.0 else hill_textures):
-			if tex == null:
-				continue
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_texture = tex
-			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.texture_repeat = false
-			# Tonas bort på nära håll: en målad kuliss som kameran kommer nära blir annars en
-			# suddig, jättelik bild. Från ~170 m och längre bort syns den helt.
-			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-			m.distance_fade_min_distance = 70.0
-			m.distance_fade_max_distance = 170.0
-			var q := QuadMesh.new()
-			var aspect := float(tex.get_height()) / float(tex.get_width())
-			q.size = Vector2(1.0, aspect)
-			q.center_offset = Vector3(0.0, aspect * 0.5, 0.0)   # foten i nodens origo
-			looks.append([m, q])
-		_wing_looks[side] = looks
+	for l: Array in LAYERS:
+		var list: Array[Texture2D] = cliff_textures if l[0] > 0.0 else hill_textures
+		var tex: Texture2D = list[int(l[4]) % list.size()] if not list.is_empty() else null
+		if tex == null:
+			_layer_mats.append(null)
+			_layer_aspect.append(0.0)
+			continue
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/painted_strip.gdshader")
+		m.set_shader_parameter("tex", tex)
+		_layer_mats.append(m)
+		_layer_aspect.append(float(tex.get_height()) / float(tex.get_width()))
 
 
 func _update_wings(ps: float) -> void:
-	# Ta bort kulisser långt bakom spelaren.
 	for i in range(_wings.size() - 1, -1, -1):
-		if _wings[i]["s"] < ps - 160.0:
+		if _wings[i]["s_end"] < ps - 220.0:
 			(_wings[i]["node"] as Node).queue_free()
 			_wings.remove_at(i)
-	var horizon := minf(ps + wings_ahead, COURSE.LAST_CHUNK * COURSE.CHUNK + 400.0)
-	var placed := 0
+	var horizon := minf(ps + wings_ahead, COURSE.LAST_CHUNK * COURSE.CHUNK + 500.0)
+	var built := 0
 	for i in LAYERS.size():
-		while _layer_next[i] < horizon and placed < 3:     # högst några per bildruta
-			_place_wing(i, _layer_next[i])
-			var l: Array = LAYERS[i]
-			# Lite oregelbundet avstånd, så lagren inte bildar ett mönster.
-			_layer_next[i] += l[2] * (0.8 + 0.4 * _hash01(i * 977 + int(_layer_next[i])))
-			placed += 1
+		while _layer_next[i] < horizon and built < 2:     # högst några per bildruta
+			_build_band(i, _layer_next[i])
+			_layer_next[i] += SEG_LEN
+			built += 1
 
 
-func _place_wing(layer: int, s: float) -> void:
+## Ett bandstycke: en målad remsa som står upp längs den utjämnade vägen, från s0 till s0+SEG_LEN.
+## Allt räknas från s (aldrig från förra stycket), så styckena möts exakt.
+func _build_band(layer: int, s0: float) -> void:
+	var mat: ShaderMaterial = _layer_mats[layer]
+	if mat == null:
+		return
 	var l: Array = LAYERS[layer]
 	var side: float = l[0]
-	var looks: Array = _wing_looks.get(side, [])
-	if looks.is_empty():
-		return
-	var rnd := _hash01(layer * 131 + int(s))
-	var width: float = l[3] * (0.85 + 0.3 * rnd)
-	var lat: float = l[1] * (0.9 + 0.2 * _hash01(layer * 71 + int(s) * 3))
-	# Vägen slingrar: flytta ut kulissen om vägen längre fram eller bakåt skulle gå igenom den.
-	lat = _clear_of_road(s, side, lat, width * 0.5)
-	var p: Vector3 = _road.call("world_point", s, side * lat, -float(l[4]) * (0.9 + 0.2 * rnd))
-	var f := ROAD_PATH.forward_flat(s)
-	var r := ROAD_PATH.right(s)
-	# Framsidan vänd bakåt längs vägen (mot den som kommer åkande), vriden in mot vägen.
-	var a := deg_to_rad(float(l[5]))
-	var normal := (-f * cos(a) - r * side * sin(a)).normalized()
-	var x_axis := Vector3.UP.cross(normal).normalized()
-	# Variation: vilken bild, spegelvänd eller inte och lite olika höjd.
-	var look: Array = looks[int(_hash01(layer * 389 + int(s) * 7) * looks.size()) % looks.size()]
-	var flip := -1.0 if _hash01(layer * 53 + int(s) * 11) < 0.5 else 1.0
-	var tall := 0.85 + 0.4 * _hash01(layer * 17 + int(s) * 5)
+	var tile: float = l[2]
+	var height := tile * _layer_aspect[layer]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols := int(SEG_LEN / STEP)
+	var prev := []
+	for c in cols + 1:
+		var s := s0 + float(c) * STEP
+		var fr: Array = _frame(s)
+		var foot: Vector3 = fr[0] + fr[1] * side * float(l[1]) + Vector3.DOWN * float(l[3])
+		# Lugn variation i höjd längs bandet, så bergsryggen inte blir en linjal.
+		var hv := 1.0 + 0.12 * sin(s / 190.0 + layer * 1.7) + 0.06 * sin(s / 77.0 + layer)
+		var top := foot + Vector3.UP * height * hv
+		var u := s / tile + layer * 0.37
+		var cur := [_wings_root.to_local(foot), _wings_root.to_local(top), u]
+		if not prev.is_empty():
+			for v in [[prev[0], prev[2], 1.0], [cur[0], u, 1.0], [cur[1], u, 0.0], [prev[0], prev[2], 1.0], [cur[1], u, 0.0], [prev[1], prev[2], 0.0]]:
+				st.set_uv(Vector2(v[1], v[2]))
+				st.add_vertex(v[0])
+		prev = cur
 	var mi := MeshInstance3D.new()
-	mi.mesh = look[1]
-	mi.material_override = look[0]
+	mi.mesh = st.commit()
+	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.transform = Transform3D(Basis(x_axis * width * flip, Vector3.UP * width * tall, normal * width), p)
 	_wings_root.add_child(mi)
-	_wings.append({"node": mi, "s": s})
+	_wings.append({"node": mi, "s_end": s0 + SEG_LEN})
 
 
-## Minsta sidoläge som håller kulissen (mitt + halva bredden) borta från vägen även där den
-## slingrar tillbaka längre fram eller bakåt.
-func _clear_of_road(s: float, side: float, lat: float, half_w: float) -> float:
-	for _iter in 6:
-		var c: Vector3 = _road.call("world_point", s, side * lat, 0.0)
-		var nearest := INF
-		var k := -300.0
-		while k <= 300.0:
-			var q: Vector3 = _road.call("world_point", s + k, 0.0, 0.0)
-			nearest = minf(nearest, Vector2(q.x - c.x, q.z - c.z).length())
-			k += 15.0
-		var need := half_w * 0.55 + 14.0
-		if nearest >= need:
-			break
-		lat += need - nearest + 4.0
-	return lat
-
-
-static func _hash01(n: int) -> float:
-	return float(absi(hash(n * 2654435761)) % 10007) / 10007.0
+## Utjämnad vägpunkt och höger-riktning vid s: medel över ±SMOOTH meter, så banden följer
+## vägens stora drag utan dess tvära kurvor (de skulle annars vika sig och korsa vägen).
+func _frame(s: float) -> Array:
+	var key := int(roundf(s / STEP))
+	if _frame_cache.has(key):
+		return _frame_cache[key]
+	var p := Vector3.ZERO
+	var r := Vector3.ZERO
+	var n := 0
+	var k := -SMOOTH
+	while k <= SMOOTH + 0.1:
+		var c: Vector3 = _road.call("world_point", s + k, 0.0, 0.0)
+		p += c
+		r += (_road.call("world_point", s + k, 1.0, 0.0) as Vector3) - c
+		n += 1
+		k += 40.0
+	r.y = 0.0
+	var fr := [p / float(n), r.normalized()]
+	_frame_cache[key] = fr
+	if _frame_cache.size() > 400:
+		_frame_cache.erase(_frame_cache.keys()[0])
+	return fr
 
 
 func shift_origin(shift: Vector3) -> void:
 	_valley_anchor -= shift
+	_frame_cache.clear()
 	for w in _wings:
 		(w["node"] as Node3D).position -= shift
