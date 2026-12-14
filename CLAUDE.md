@@ -54,6 +54,12 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
 - **Spelflöde:** `game.gd` (grupp `game`): startskärm med banval → åk → mål/game over.
   `finish_run()` avslutar. Rekord sparas per bana i `user://kustskate.cfg`
   (sektion `score` för kusten, `score_<bana>` annars).
+- **Meny och ljud:** `game_menu.gd` (CanvasLayer, går även i paus): musik på/av och menyknapp
+  uppe till höger; menyn pausar och erbjuder Fortsätt / Börja om / Byt bana (`game.leave()`),
+  Esc öppnar den. Musikvalet sparas i `user://kustskate.cfg` (sektion `settings`, `audio.gd`
+  `music_on()`/`set_music_on()`, mutar bussen Music). Alpvägen har egen musik
+  (`Flying_Downhill.mp3`). `controls_guide.gd` ritar styrguiden (hand/tangenter) på startskärmen
+  och i pausen – anpassad efter mobil/dator och bana.
 - **Delat:** `hazards.gd` (ramper, funbox, pölar), `collectibles.gd`, `hud.gd`, `audio.gd`,
   `FinishLine.tscn` (alpvägen anropar `_on_launched()` och rullar ut innan resultatet).
 - **Alpvägens tricks:** `alpine_tricks.gd` (barn till spelaren, `player.alpine_tricks`, null på
@@ -120,7 +126,8 @@ Godot --headless --path . --export-release "Web" build/web/index.html
 - Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
   Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks|obstacles`,
-  `test_buttons -- --mobile`.
+  `test_buttons -- --mobile`, `test_menu -- alpine|coast`.
+  `render_menu.gd` (env SCENE) tar bilder av startskärmen, åket och pausmenyn.
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
 - Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.

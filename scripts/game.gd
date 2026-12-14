@@ -106,6 +106,9 @@ var _res_stars: Array[Label] = []
 var _res_buttons: HBoxContainer
 var _res_soon: Label
 var _again2_button: Button
+var _guide: Control             # styrguiden (controls_guide.gd) på startskärmen
+var _corner: CanvasLayer        # musik på/av + meny (game_menu.gd)
+const GUIDE := preload("res://scripts/controls_guide.gd")
 
 
 ## Kompilera alla shaders medan startskärmen visas (webben hackar annars första gången
@@ -187,6 +190,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Tryck på banvalet startar inte åket (knapparna byter bana).
 		if event is InputEventScreenTouch and _level_box and _level_box.get_global_rect().grow(12.0).has_point(event.position):
 			return
+		if event is InputEventScreenTouch and _corner.claims(event.position):
+			return          # musikknappen i hörnet
 		if _switching_level:
 			return
 		# Var som helst på skärmen, mellanslag eller Enter startar.
@@ -514,14 +519,18 @@ func _build_ui() -> void:
 	_start_button = _pill_button("Tryck för att åka")
 	_start_button.pressed.connect(start)
 	menu_box.add_child(_start_button)
-	var hint_text := "↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans"
-	if PLATFORM.is_mobile():
-		hint_text = "Dra med fingret för att svänga, tryck för att sparka, svep ner för att bromsa\nVänster tumme: Ollie, Kickflip, Shove-it och Huka (mer fart)\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, dra med fingret för balansen"
-	var hint := _label(hint_text, 18, Color(CREAM, 0.9))
-	hint.label_settings.shadow_size = 5
-	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
-	menu_box.add_child(_spacer(18))
-	menu_box.add_child(hint)
+	# Styrningen visas som bilder (kort med hand/tangenter) nertill på skärmen.
+	_guide = GUIDE.new()
+	var guide_font := _font.duplicate() as SystemFont
+	guide_font.font_weight = 800
+	_guide.font = guide_font
+	_guide.anchor_left = 0.0
+	_guide.anchor_right = 1.0
+	_guide.anchor_top = 1.0
+	_guide.anchor_bottom = 1.0
+	_menu.add_child(_guide)
+	_menu.resized.connect(_place_guide)
+	_place_guide.call_deferred()
 	# iPhone/iPad: Safari ger inte webbsidor helskärm – men från hemskärmen får spelet hela skärmen.
 	if OS.has_feature("web_ios") and not _ios_standalone():
 		var tip := _label("Tips: Dela → Lägg till på hemskärmen ger spelet hela skärmen", 16, Color(WARM_TIP, 0.95))
@@ -530,6 +539,11 @@ func _build_ui() -> void:
 		menu_box.add_child(_spacer(10))
 		menu_box.add_child(tip)
 	add_child(_menu)
+	# Musik på/av och menyn (paus, börja om, byt bana) uppe i högra hörnet.
+	_corner = preload("res://scripts/game_menu.gd").new()
+	_corner.game = self
+	_corner.font = _guide.font
+	add_child(_corner)
 	if PLATFORM.is_mobile():
 		var tb_layer := CanvasLayer.new()
 		tb_layer.layer = 5
@@ -642,6 +656,34 @@ func _build_ui() -> void:
 	_again_button.pressed.connect(restart)
 	box.add_child(_again_button)
 	add_child(_over)
+
+
+## Guiden nertill på startskärmen; på breda skärmar under knappen, på höga lite högre upp.
+func _place_guide() -> void:
+	var w := _menu.size.x
+	var h: float = _guide.needed_height(w - 48.0)
+	var bottom := 28.0 if w > _menu.size.y else _menu.size.y * 0.06
+	_guide.offset_left = 24.0
+	_guide.offset_right = -24.0
+	_guide.offset_top = -h - bottom
+	_guide.offset_bottom = -bottom
+
+
+## Från pausmenyn: tona bort och ladda om banan – direkt på (Börja om) eller till startskärmen
+## med banvalet (Byt bana).
+func leave(to_start_screen: bool) -> void:
+	state = State.MENU
+	_switching_level = true
+	Engine.time_scale = 1.0
+	var tw := create_tween().set_ignore_time_scale(true)
+	tw.tween_property(_over, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(_results, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(_fade, "color:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		quick_start = not to_start_screen
+		if _player.has_method("reset_ragdoll"):
+			_player.reset_ragdoll()
+		get_tree().reload_current_scene())
 
 
 func _full_rect() -> Control:

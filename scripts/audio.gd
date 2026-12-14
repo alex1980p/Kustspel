@@ -15,6 +15,9 @@ extends Node
 const WHEELS := "res://audio/wheels.mp3"
 const OCEAN := "res://audio/ocean.mp3"
 const MUSIC := "res://audio/Backgroundmusic.mp3"
+const MUSIC_ALPINE := "res://audio/Flying_Downhill.mp3"   ## alpvägens egen musik
+const COURSE := preload("res://scripts/course.gd")
+const SETTINGS_PATH := "user://kustskate.cfg"          ## samma fil som rekorden, sektion "settings"
 const CROWD := "res://audio/sfx/village/crowd_ambience.wav"
 @export var crowd_volume := 0.45
 const SFX_DIR := "res://audio/sfx/"
@@ -118,7 +121,8 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), _lowpass)
 	_wheels = Loop.new(self, load(WHEELS), "Sfx", 0.6)
 	_ocean = Loop.new(self, load(OCEAN), "Ambience", 3.0, randf() * 60.0)
-	_music = Loop.new(self, load(MUSIC), "Music", 1.2)
+	_music = Loop.new(self, load(MUSIC_ALPINE if COURSE.LEVEL == "alpine" else MUSIC), "Music", 1.2)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), not music_on())
 	_crowd = Loop.new(self, load(CROWD), "Ambience", 1.0)
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = GRIND_RATE
@@ -164,6 +168,24 @@ func _make_bus(bus_name: String) -> void:
 	var i := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(i, bus_name)
 	AudioServer.set_bus_send(i, "Master")
+
+
+## Musiken på eller av (knappen uppe i hörnet). Sparas, så valet gäller båda banorna och nästa gång.
+static func music_on() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return true
+	return bool(cfg.get_value("settings", "music", true))
+
+
+static func set_music_on(on: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)       # behåll rekorden
+	cfg.set_value("settings", "music", on)
+	cfg.save(SETTINGS_PATH)
+	var idx := AudioServer.get_bus_index("Music")
+	if idx != -1:
+		AudioServer.set_bus_mute(idx, not on)
 
 
 ## Startskärm: havet lite starkare, musiken svagare.

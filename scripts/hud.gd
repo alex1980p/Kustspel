@@ -69,7 +69,7 @@ func _build_right(template: PanelContainer) -> void:
 	m.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	m.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	m.add_theme_constant_override("margin_right", 24)
-	m.add_theme_constant_override("margin_top", 24)
+	m.add_theme_constant_override("margin_top", 100)   # under musik- och menyknapparna (game_menu.gd)
 	add_child(m)
 	_right = VBoxContainer.new()
 	_right.add_theme_constant_override("separation", 8)

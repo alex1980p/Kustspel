@@ -36,7 +36,11 @@ func set_blocked(on: bool) -> void:
 		return
 	blocked = on
 	visible = on
-	get_tree().paused = on
+	# Pausmenyn (game_menu.gd) kan vara öppen – då ska spelet förbli pausat.
+	var menu_open := false
+	for m in get_tree().get_nodes_in_group("pause_menu"):
+		menu_open = menu_open or bool(m.get("is_open"))
+	get_tree().paused = on or menu_open
 	if on:
 		# Släpp hållna knappar, annars fortsätter man svänga/bromsa när spelet går igen.
 		for a in ["steer_left", "steer_right", "brake", "tuck", "push"]:
