@@ -13,5 +13,9 @@ void fragment() {
 	float m = 1.0 - abs(mod(UV.x, 2.0) - 1.0);
 	vec4 c = textureGrad(tex, vec2(m, UV.y), dFdx(UV), dFdy(UV));
 	ALBEDO = c.rgb * energy;
-	ALPHA = c.a;
+	// Där bandet ses från kanten (det går rakt bort från kameran i en kurva) blir bilden en
+	// tunn, utdragen strimma: tona bort den. Normalen tas från ytans egen lutning.
+	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float facing = abs(dot(n, normalize(-VERTEX)));
+	ALPHA = c.a * smoothstep(0.12, 0.32, facing);
 }

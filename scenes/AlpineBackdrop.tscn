@@ -16,11 +16,11 @@
 [sub_resource type="ShaderMaterial" id="Mat_valley"]
 shader = ExtResource("5_vshader")
 shader_parameter/map = ExtResource("5_valley")
-shader_parameter/tiles = Vector2(5, 4)
+shader_parameter/tiles = Vector2(10, 8)
 shader_parameter/energy = 1.0
 
 [sub_resource type="QuadMesh" id="Quad_valley"]
-size = Vector2(5000, 4000)
+size = Vector2(10000, 8000)
 
 [sub_resource type="ShaderMaterial" id="Mat_mtn"]
 render_priority = -1

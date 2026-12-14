@@ -26,10 +26,11 @@ const PLATFORM := preload("res://scripts/platform.gd")
 @export var valley_depth := 110.0           ## Under vägen där spelaren är.
 @export var valley_tilt_deg := 9.0          ## Planet lutar nedåt framåt (vägen lutar ~16°).
 @export var valley_parallax := 0.5          ## 0 = står still i världen, 1 = följer helt med.
-@export var valley_ahead := 520.0           ## Planets mitt ligger så här långt fram vid start.
+@export var valley_ahead := 2500.0          ## Planets mitt så här långt fram: det når förbi bergen,
+                                            ## så bergen står på dalbotten i stället för att sväva.
 @export_group("Horisonten")
 @export var far_distance := 2900.0          ## Byberget står så här långt fram (−Z).
-@export var far_drop := 330.0               ## Bybergets fot under vägen (byn vid dalens horisont).
+@export var far_drop := 520.0               ## Bybergets fot under vägen (byn vid dalens horisont).
 @export var far_side := 0.0
 @export var cloud_drift := 2.6              ## Molnens fart i sidled (m/s på flera km avstånd).
 @export var cloud_span := 5600.0
@@ -40,22 +41,24 @@ const PLATFORM := preload("res://scripts/platform.gd")
 @export_group("Kulisser")
 @export var cliff_textures: Array[Texture2D] = []    ## Bergsidan (höger).
 @export var hill_textures: Array[Texture2D] = []     ## Dalsidan (vänster).
-@export var wings_ahead := 1000.0           ## Sidobergen byggs ut så här långt fram.
+@export var wings_ahead := 1700.0           ## Sidobergen byggs ut så här långt fram (slutet döljs i diset).
 
 ## Sidobergens band: [sida (+1 höger/-1 vänster), sidoläge från den utjämnade vägen (m),
 ## bildbredd längs vägen (m), fot under vägen (m), bild (index i cliff/hill_textures)].
-## Närmast först. Längre bort: större bild, så att bortre band sticker upp bakom de närmare.
+## Foten ligger alltid under dalbotten (som är minst valley_depth under vägen), så banden
+## står på dalen och bildens nederkant syns aldrig. Längre bort: större bild, så att bortre
+## band sticker upp bakom de närmare.
 const LAYERS := [
-	[1.0, 130.0, 420.0, 40.0, 0],
-	[1.0, 240.0, 720.0, 50.0, 0],
-	[1.0, 400.0, 1300.0, 70.0, 0],
-	[-1.0, 125.0, 480.0, 110.0, 0],
-	[-1.0, 240.0, 820.0, 150.0, 1],
-	[-1.0, 400.0, 1300.0, 220.0, 0],
+	[1.0, 190.0, 800.0, 125.0, 0],
+	[1.0, 330.0, 1250.0, 135.0, 0],
+	[1.0, 520.0, 1800.0, 150.0, 0],
+	# Dalsidan: bara låga kullar långt ute, så utsikten över dalen blir kvar.
+	[-1.0, 380.0, 1300.0, 200.0, 1],
+	[-1.0, 600.0, 1700.0, 300.0, 0],
 ]
 const SEG_LEN := 240.0      # ett bandstycke (en mesh) per så här många meter
 const STEP := 10.0          # punkter längs bandet
-const SMOOTH := 160.0       # vägen utjämnas över ±så här många meter
+const SMOOTH := 240.0       # vägen utjämnas över ±så här många meter
 
 var _camera: Node3D
 var _road: Node
@@ -97,7 +100,7 @@ func _ready() -> void:
 		_layer_next.append(-240.0)
 	_build_ring(energy)
 	if PLATFORM.is_mobile():
-		wings_ahead = 800.0
+		wings_ahead = 1400.0
 
 
 func _process(delta: float) -> void:
@@ -202,7 +205,7 @@ func _update_wings(ps: float) -> void:
 		if _wings[i]["s_end"] < ps - 220.0:
 			(_wings[i]["node"] as Node).queue_free()
 			_wings.remove_at(i)
-	var horizon := minf(ps + wings_ahead, COURSE.LAST_CHUNK * COURSE.CHUNK + 500.0)
+	var horizon := minf(ps + wings_ahead, COURSE.LAST_CHUNK * COURSE.CHUNK + 2000.0)
 	var built := 0
 	for i in LAYERS.size():
 		while _layer_next[i] < horizon and built < 2:     # högst några per bildruta

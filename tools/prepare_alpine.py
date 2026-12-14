@@ -37,9 +37,17 @@ def ss(e0: float, e1: float, v: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def prepare(raw: str, out: str, side_fade: float, bottom_fade: float) -> None:
+def prepare(raw: str, out: str, side_fade: float, bottom_fade: float, mist_from: float = 0.0) -> None:
     rgb = np.asarray(Image.open(SRC / raw).convert("RGB"), dtype=np.float64)
-    rgba = crop_to_alpha(cut_out(rgb, seed_thresh=12.0, soft_lo=5.0, soft_hi=38.0, band=4), pad=4)
+    rgba = cut_out(rgb, seed_thresh=12.0, soft_lo=5.0, soft_hi=38.0, band=4)
+    if mist_from > 0.0:
+        # Diset vid bergens fot: behåll den målade ljusa färgen i halvgenomskinliga pixlar.
+        # "Avblandningen" från vitt (som tar bort vita glorior mot himlen) gör annars det
+        # nästan vita diset mörkblått – det syntes som en mörk skugga framför bergen.
+        rows = np.arange(rgb.shape[0])[:, None] >= int(rgb.shape[0] * mist_from)
+        soft = (rgba[..., 3] < 250) & rows
+        rgba[..., :3] = np.where(soft[..., None], rgb.round().astype(np.uint8), rgba[..., :3])
+    rgba = crop_to_alpha(rgba, pad=4)
     h, w = rgba.shape[:2]
     x = np.arange(w) / (w - 1)
     y = np.arange(h) / (h - 1)
@@ -55,8 +63,8 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (SRC / ".gdignore").touch()
     # Byberget: bred målning som sluttar ner åt båda sidor; foten går över i dis och dalbotten.
-    prepare("village_panorama_raw.jpg", "alpine_mountain.png", 0.04, 0.08)
-    prepare("mountain_panorama_raw.jpg", "mountain_panorama.png", 0.0, 0.35)
+    prepare("village_panorama_raw.jpg", "alpine_mountain.png", 0.04, 0.08, mist_from=0.55)
+    prepare("mountain_panorama_raw.jpg", "mountain_panorama.png", 0.0, 0.35, mist_from=0.55)
     prepare("cliff_strip_raw.jpg", "cliff_strip.png", 0.0, 0.10)
     prepare("hill_strip_1_raw.jpg", "hill_strip_1.png", 0.0, 0.10)
     prepare("hill_strip_2_raw.jpg", "hill_strip_2.png", 0.0, 0.10)
