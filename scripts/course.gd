@@ -37,6 +37,11 @@ static var EASE_END := 1200.0
 static var VILLAGE_SLOPE := 5.0
 static var FLAT_S := 1500.0
 static var FLAT_SLOPE := 0.0
+## Krön efter målet (bara alpvägen): vägen stiger lite (man rullar ut uppför) och stupar sedan
+## ner bakom krönet, så att vägens slut aldrig syns. CREST_S = krönets topp.
+static var CREST_S := NEVER
+static var CREST_UP := -5.0           ## Lutningen uppför mot krönet (negativ = uppför).
+static var CREST_DOWN := 22.0         ## Lutningen nedför bakom krönet.
 
 ## Vägen rätas ut mot slutet (kusten: rakt ut på bryggan, alperna: rakt in mot målportalen).
 static var STRAIGHT_S := 1470.0
@@ -54,7 +59,8 @@ static func configure(level: String) -> void:
 		FINISH_S = 1500.0
 		RAMP_S = NEVER
 		END_S = NEVER + 5.0
-		LAST_CHUNK = 29                 # vägen fortsätter ~240 m efter målet (utrullning)
+		LAST_CHUNK = 27                 # vägen slutar 180 m efter målet, gömd bakom krönet
+		CREST_S = 1580.0
 		TARGET_TIME = 110.0
 		ALLEYS = false
 		MOUNTAIN_SLOPE = 16.0
@@ -75,6 +81,7 @@ static func configure(level: String) -> void:
 	RAMP_S = 1604.0
 	END_S = RAMP_S + RAMP_LEN
 	LAST_CHUNK = 26
+	CREST_S = NEVER
 	TARGET_TIME = 120.0
 	ALLEYS = true
 	MOUNTAIN_SLOPE = 17.0
@@ -92,8 +99,16 @@ static func slope_deg(s: float) -> float:
 	if s < EASE_START:
 		return MOUNTAIN_SLOPE
 	if s < EASE_END:
-		return lerpf(MOUNTAIN_SLOPE, VILLAGE_SLOPE, smoothstep(EASE_START, EASE_END, s))
-	return lerpf(VILLAGE_SLOPE, FLAT_SLOPE, smoothstep(EASE_END, FLAT_S, s))
+		return _crest(s, lerpf(MOUNTAIN_SLOPE, VILLAGE_SLOPE, smoothstep(EASE_START, EASE_END, s)))
+	return _crest(s, lerpf(VILLAGE_SLOPE, FLAT_SLOPE, smoothstep(EASE_END, FLAT_S, s)))
+
+
+## Krönet: mjukt över i uppförsbacke de sista ~60 m före CREST_S, sedan brant nedför.
+static func _crest(s: float, base: float) -> float:
+	if s < CREST_S - 65.0:
+		return base
+	var up := lerpf(base, CREST_UP, smoothstep(CREST_S - 65.0, CREST_S - 40.0, s))
+	return lerpf(up, CREST_DOWN, smoothstep(CREST_S - 12.0, CREST_S + 30.0, s))
 
 
 static func in_village(s: float) -> bool:

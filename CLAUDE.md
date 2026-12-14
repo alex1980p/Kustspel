@@ -66,6 +66,8 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
 
 ## Alpvägen – 2.5D-miljö (`alpine_backdrop.gd`, `AlpineBackdrop.tscn`)
 
+Vägen slutar strax efter målet bakom ett krön (`COURSE.CREST_S`): man rullar ut uppför och
+slutet syns aldrig. Vägbitar långt fram är dolda tills de är färdigbyggda.
 Smal 3D-väg (grönt vägren, räcke på dalsidan, elstolpar), resten är målade bilder,
 oskuggade, utan skuggor – för 60 FPS på mobil.
 - **Dalbotten:** `valley_map.jpg` på ett stort lutande plan med speglad upprepning

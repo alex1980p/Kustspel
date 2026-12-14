@@ -1,7 +1,8 @@
 extends Node3D
 ## Alpvägen: lägger ut vägbitar (alpine_chunk.gd) längs road_path framför spelaren och tar
 ## bort dem bakom, flyttar världen tillbaka mot origo med jämna mellanrum ("floating origin")
-## och sköter målgången (ingen brygga här: efter mållinjen rullar man ut och stannar).
+## och sköter målgången (ingen brygga här: efter mållinjen rullar man ut uppför och stannar;
+## vägen slutar strax bakom krönet efter målet, där den aldrig syns, se course.gd).
 ##
 ## Har samma gränssnitt som kustens road_generator.gd (world_point, grind_lines, player_s,
 ## path, origin, sea_level, chunk_count), så att spelaren, kameran, hindren och samlar-
@@ -55,7 +56,10 @@ func _process(_delta: float) -> void:
 	var deadline := Time.get_ticks_usec() + build_budget_usec
 	while not _queue.is_empty() and Time.get_ticks_usec() < deadline:
 		var c = _queue[0]
-		if not is_instance_valid(c) or c.is_queued_for_deletion() or c.build_step(deadline):
+		if not is_instance_valid(c) or c.is_queued_for_deletion():
+			_queue.pop_front()
+		elif c.build_step(deadline):
+			c.visible = true
 			_queue.pop_front()
 
 
@@ -120,6 +124,8 @@ func _spawn(idx: int) -> void:
 	var near := idx <= int(floor(player_s() / RC.CHUNK_LENGTH)) + 1
 	chunk.setup(idx, path, s0, not (_initial or near))
 	if chunk.grass_pending:
+		# Göms tills den är färdigbyggd, så att man aldrig ser vägen växa fram bit för bit.
+		chunk.visible = false
 		_queue.append(chunk)
 	_chunks[idx] = chunk
 
