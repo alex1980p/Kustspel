@@ -1,0 +1,41 @@
+# Godots cache och importerade filer (återskapas av editorn)
+.godot/
+*.import
+
+# Byggen och exporter
+build/
+export/
+
+# Blender (tunga källfiler och backuper)
+blender/*.blend
+blender/*.blend1
+blender/texture_backup/
+blender/previews/
+blender/textures/
+*.blend
+*.blend1
+
+# Tunga binärfiler: modeller, bilder, ljud
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.exr
+*.hdr
+*.mp3
+*.wav
+*.ogg
+*.pck
+*.wasm
+*.zip
+
+# Råbilder och ljudkällor
+assets/alpine/source/
+audio/source/
+
+# Systemfiler
+.DS_Store

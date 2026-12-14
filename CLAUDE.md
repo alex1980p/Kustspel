@@ -1,0 +1,112 @@
+# Kustspel (KustSkate)
+
+Mysigt 3D-skatespel nedför en brant väg, för dator och mobilens webbläsare.
+Spelas på https://alex1980p.github.io/Kustspel/ (GitHub Pages, repo `alex1980p/Kustspel`).
+
+## Teknik
+
+- **Godot 4.8**, Forward+ på dator; webben/mobilen kör **Compatibility (WebGL)**.
+- **GDScript** överallt (inget C#). Kommentarer, UI-text och commit-meddelanden på **svenska**.
+- **Jolt Physics**, physics interpolation på.
+- 3D-modeller: **.glb** (exporterade från Blender, `blender/*.blend`). Texturer .png/.jpg, ljud .mp3/.wav.
+- Shaders: egna `.gdshader` (toon-stil), gemensamt i `shaders/toon_common.gdshaderinc`.
+- Python-verktyg (Pillow, numpy, scipy) i `tools/` förbereder målade bilder.
+
+## Arbeta med användaren
+
+- Svara på svenska. Använd hen/de om användaren. Användaren är ny på git och terminal:
+  förklara enkelt, ge kommandon i egna kodblock.
+- **Ladda aldrig upp (push) utan ett uttryckligt "Ja, ladda upp" för just den ändringen.**
+  Ett ja gäller en ändring, inte senare.
+- Godot-editorn bör vara stängd när filer ändras utanför den (annars kan den skriva över).
+
+## Struktur
+
+```
+Main.tscn              Kustvägen (rot: scripts/coast_level.gd)
+scenes/AlpineLevel.tscn  Alpvägen (rot: scripts/alpine_level.gd)
+scenes/                Vägbit, mållinje, publik, by, horisont, AlpineBackdrop, props/
+scripts/               All spellogik (.gd), se arkitektur nedan
+shaders/               toon, road, sea, sky, grass, puddle, backdrop, valley, horizon_ring, painted_strip
+models/                character.glb (+ Tex_*.png), skateboard.glb, houses/, props/, outfit_alpine/
+assets/environment/    Kustens horisontbilder (berg, moln)
+assets/alpine/         Alpvägens bilder; source/ = råbilder (.gdignore, följer inte med i spelet)
+audio/                 Musik, hav, hjul, sfx/ (source/ exkluderas ur exporten)
+blender/               .blend-filer + scripts/ (bygger/animerar karaktär, rekvisita) – ej i export
+tools/                 prepare_backdrop.py, prepare_alpine.py, make_alpine_outfit.py, make_sfx*.py
+build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages)
+```
+
+## Arkitektur
+
+- **Banor:** `levels.gd` listar banorna (id, namn, scen). Rotnoden ärver `level_root.gd`, som i
+  `_init()` anropar `COURSE.configure(id)` – alltså innan barnen skapas.
+- **`course.gd`:** banans värden som **statiska variabler** (inte konstanter), så samma
+  spelar-/väg-/spelkod fungerar för båda banorna (FINISH_S, LAST_CHUNK, HEADING_WAVES, ALLEYS …).
+  Kustvägens värden får inte ändras av misstag när alpvägen justeras.
+- **Väg:** `road_path.gd` = mittlinjen (kurvor från `COURSE.HEADING_WAVES`). Kusten bygger
+  60 m-bitar med `road_generator.gd` + `road_chunk.gd`; alpvägen med `alpine_road.gd` +
+  `alpine_chunk.gd` (samma gränssnitt: `world_point`, `grind_lines`, `player_s`, origin shift).
+- **Origin shift:** världen flyttas tillbaka mot origo; noder i gruppen `origin_shift` får
+  `shift_origin(shift)`.
+- **Spelare:** `player.gd` (fart, styrning, tricks, grind, vurpa), `follow_camera.gd`,
+  `character_animation.gd` (AnimationTree, ragdoll), `rider_balance.gd`, `hair_wind.gd`.
+- **Spelflöde:** `game.gd` (grupp `game`): startskärm med banval → åk → mål/game over.
+  `finish_run()` avslutar. Rekord sparas per bana i `user://kustskate.cfg`
+  (sektion `score` för kusten, `score_<bana>` annars).
+- **Delat:** `hazards.gd` (ramper, funbox, pölar), `collectibles.gd`, `hud.gd`, `audio.gd`,
+  `FinishLine.tscn` (alpvägen anropar `_on_launched()` och rullar ut innan resultatet).
+- **Mobil:** `platform.gd` (är det mobil?), `touch_controls.gd` (dra för att styra, tryck för
+  att sparka, svep ner för att bromsa), `touch_buttons.gd` (Ollie, Kickflip, Shove-it, Huka),
+  `rotate_prompt.gd` (spelas stående), `perf_governor.gd` (sänker grafiken stegvis vid låg FPS),
+  `shader_warmup.gd` (förkompilerar shaders på webben).
+- **Utseende:** `toon_model.gd` byter glb-material mot toon-shadern; `outfit` = "alpine" ger
+  grön vindjacka, ljusa shorts, mörkblått hår (texturer i `models/outfit_alpine/`, shader-
+  uniform `inflate` gör jackan pösig) och `roller_skates.gd` i stället för skateboarden.
+
+## Alpvägen – 2.5D-miljö (`alpine_backdrop.gd`, `AlpineBackdrop.tscn`)
+
+Smal 3D-väg (grönt vägren, räcke på dalsidan, elstolpar), resten är målade bilder,
+oskuggade, utan skuggor – för 60 FPS på mobil.
+- **Dalbotten:** `valley_map.jpg` på ett stort lutande plan med speglad upprepning
+  (`valley.gdshader`), parallax 0.5. Når förbi bergen så att bergen står på dalen.
+- **Sidoberg:** obrutna band längs en utjämnad väg (`painted_strip.gdshader`, speglad
+  upprepning, tonas bort sett från kanten). Foten under dalbotten → svävar aldrig.
+  Klippremsa till höger, låga kullar långt ut till vänster (utsikten över dalen ska synas).
+- **Horisont:** `alpine_mountain.png` (berget med byn) mitt fram + `mountain_panorama.png`
+  på en ring runt kameran (`horizon_ring.gdshader`, 3 kopior) – berg åt alla håll.
+- **Bildregler:** råbilder på vit bakgrund läggs i `assets/alpine/source/`, frilägg med
+  `tools/prepare_alpine.py` (flood fill från kanterna så snö/moln blir kvar). Remsor och
+  panorama får inga tonade sidokanter (de speglas i spelet). Diset vid bergens fot behåller
+  sin ljusa färg (`mist_from`) – annars blir det mörkblått.
+
+## Designbeslut att respektera
+
+- Mysig, solig stil: toon-shading, målade bakgrunder, inga hårda kanter eller "kort i himlen".
+- Inget får sluta tvärt i bild: kulisser, remsor och horisont ska tona eller fortsätta.
+- Undvik synlig upprepning (variation, spegling, ringar i stället för enstaka kopior).
+- Mobilen är huvudmålet: stående läge, få draw calls, inga skuggor på bakgrunder.
+- Hinder får inte orsaka vurpor eller blockera hela vägen.
+
+## Köra och testa
+
+Godot: `/Applications/Godot.app/Contents/MacOS/Godot` (det finns inget `timeout`-kommando).
+```
+Godot --headless --path . --import                       # importera nya filer
+Godot --path . --rendering-method gl_compatibility --resolution 600x800 --script <s.gd> -- --mobile
+Godot --headless --path . --export-release "Web" build/web/index.html
+```
+- `--mobile` efter `--` får spelet att bete sig som på mobil.
+- Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.
+- Kontrollera båda banorna efter ändringar i delad kod (course, road_path, game, player, shaders).
+
+## Publicera (bara efter "Ja, ladda upp")
+
+1. Exportera webben (ovan). 2. Commit på `main` (avsluta med Co-Authored-By-raden).
+3. `git worktree add <tmp> gh-pages`, kopiera `build/web/*` dit, commit, `git worktree remove`.
+4. `git push origin main gh-pages`.
+5. Verifiera: `gh run list/watch --repo alex1980p/Kustspel` och att
+   `curl -sI https://alex1980p.github.io/Kustspel/index.pck` har samma content-length som
+   `build/web/index.pck`. Fastnar det: `gh api -X POST repos/alex1980p/Kustspel/pages/builds`.
+- Exporten utesluter `blender/`, `tools/`, `audio/source/` och råbilderna (export_presets.cfg).
+- Mobilens webbläsare kan visa gammal version i upp till 10 min (cache).
