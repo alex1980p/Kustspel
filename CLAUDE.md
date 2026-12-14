@@ -97,6 +97,10 @@ Godot --path . --rendering-method gl_compatibility --resolution 600x800 --script
 Godot --headless --path . --export-release "Web" build/web/index.html
 ```
 - `--mobile` efter `--` får spelet att bete sig som på mobil.
+- Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
+  `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
+  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch`.
+  `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `bench.gd` mäter FPS.
 - Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.
 - Kontrollera båda banorna efter ändringar i delad kod (course, road_path, game, player, shaders).
 
