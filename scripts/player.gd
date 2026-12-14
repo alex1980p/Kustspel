@@ -918,6 +918,9 @@ func _update_visual(delta: float) -> void:
 	# Svängen i kroppen: AnimationTree blandar cruise ↔ lean_left/lean_right efter styrningen.
 	if _character.has_method("set_steer"):
 		_character.set_steer(turn_amount if grind == "" and not is_crashed else 0.0)
+	# Rullskridskorna (alpvägen) skär av sig själva i låg fart och glider i hög.
+	if _character.has_method("set_speed"):
+		_character.set_speed(forward_speed if active and not airborne and not is_crashed else 0.0)
 	# Sjunk ihop i knäna i svängar – skalas kring fötterna så de står kvar på brädan.
 	var crouch := absf(turn_amount) * 0.07 + (1.0 + sin(distance * 0.5)) * 0.006
 	if trick != "" or braking or tucking or grind != "":

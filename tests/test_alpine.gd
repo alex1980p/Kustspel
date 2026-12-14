@@ -1,5 +1,6 @@
 extends SceneTree
-## Alpbanan: målgång, grind på vägräcket, vurpa mot kanten, omstart och banbyte.
+## Alpbanan: målgång, grind på vägräcket, vurpa mot kanten, omstart, banbyte och
+## rullskridskornas rörelser (skate: skär, glid, sväng, broms, tuck).
 const COURSE := preload("res://scripts/course.gd")
 const ALLEY := preload("res://scripts/alley.gd")
 var main: Node
@@ -36,6 +37,7 @@ func _physics_process(d: float) -> bool:
 		"grind": return _grind()
 		"crash": return _crash()
 		"switch": return _switch()
+		"skate": return _skate()
 	return true
 func _finish() -> bool:
 	if step == 0:
@@ -62,6 +64,41 @@ func _finish() -> bool:
 		check(false, "kom aldrig i mål (s=%.0f state=%d)" % [p.distance, game.state])
 		return done()
 	return false
+func _skate() -> bool:
+	var ch: Node = main.get_node("Player/Visual/Rider/Character")
+	var anim := str(ch.current_animation())
+	if main.get_node("Hazards").process_mode != Node.PROCESS_MODE_DISABLED:
+		main.get_node("Hazards").process_mode = Node.PROCESS_MODE_DISABLED
+	p.lateral = 0.0
+	if step == 0 and t > 0.3:
+		check(anim == "skate_stride", "åket börjar med skär (%s)" % anim)
+		step = 1
+	elif step == 1 and t > 6.0:
+		check(p.forward_speed > 5.5 and anim == "skate_glide", "glider i fart (%s, %.1f m/s)" % [anim, p.forward_speed])
+		p.push()
+		step = 2
+	elif step == 2 and t > 6.4:
+		check(anim == "skate_stride", "sparken ger skär (%s)" % anim)
+		step = 3
+	elif step == 3 and t > 8.0:
+		p.touch_steer = 1.0
+		step = 4
+	elif step == 4 and t > 8.8:
+		var b := float(ch.get("_steer"))
+		check(b > 0.5, "kroppen carvar in i högersvängen (%.2f)" % b)
+		p.touch_steer = 0.0
+		p.touch_brake = true
+		step = 5
+	elif step == 5 and t > 9.4:
+		check(anim == "skate_brake", "broms med stoppklacken (%s)" % anim)
+		p.touch_brake = false
+		p.touch_tuck = true
+		step = 6
+	elif step == 6 and t > 10.2:
+		check(anim == "skate_tuck", "tuck på skridskor (%s)" % anim)
+		p.touch_tuck = false
+		return done()
+	return t > 30.0 and done()
 func _grind() -> bool:
 	if t < 3.0 and fmod(t, 0.5) < d_(): p.push()
 	if step == 0 and t > 3.0:

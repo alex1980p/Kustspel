@@ -63,6 +63,11 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
 - **Utseende:** `toon_model.gd` byter glb-material mot toon-shadern; `outfit` = "alpine" ger
   grön vindjacka, ljusa shorts, mörkblått hår (texturer i `models/outfit_alpine/`, shader-
   uniform `inflate` gör jackan pösig) och `roller_skates.gd` i stället för skateboarden.
+- **Rullskridskorörelser:** `blender/scripts/char_skate.py` gör `skate_glide`, `skate_stride`,
+  `skate_carve_left/right`, `skate_brake`, `skate_tuck` (skateboardens rörelser rörs inte).
+  `character_animation.gd` blandar glid/sväng ↔ skär för outfit "alpine"; spark = skär, låg fart
+  = skär av sig själv. Exportera: kör char_tricks + char_anim + char_skate i Blender, sedan
+  `export_character()` (Blender i bakgrunden: `Blender -b blender/kustspel_modeller.blend --python …`).
 
 ## Alpvägen – 2.5D-miljö (`alpine_backdrop.gd`, `AlpineBackdrop.tscn`)
 
@@ -102,8 +107,9 @@ Godot --headless --path . --export-release "Web" build/web/index.html
 - `--mobile` efter `--` får spelet att bete sig som på mobil.
 - Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
-  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch`.
-  `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `bench.gd` mäter FPS.
+  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate`.
+  `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
+  OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
 - Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.
 - Kontrollera båda banorna efter ändringar i delad kod (course, road_path, game, player, shaders).
 

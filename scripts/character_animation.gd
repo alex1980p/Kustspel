@@ -8,6 +8,13 @@ extends "res://scripts/toon_model.gd"
 ##
 ## Spelaren styr blandningen med set_steer(): -1 = full vänstersväng, +1 = full högersväng.
 ## cruise/lean_* har samma längd och fas (Blender: char_anim.py), så blandningen är sömlös.
+##
+## Rullskridskor (outfit "alpine", Blender: char_skate.py) har ett eget åkträd i "ride":
+##   ride ← ride_speed ← effort (Blend2, sync): glid/sväng ↔ skär
+##            in 0: steer (BlendSpace1D) skate_carve_left · skate_glide · skate_carve_right
+##            in 1: skate_stride (benen skjuter växelvis ifrån)
+## push() ger ett par skär i stället för skateboardsparken; vid låg fart skär åkaren av sig själv.
+## Broms och tuck använder skate_brake / skate_tuck. Tricks, grinds och vurpor är gemensamma.
 
 @export var cruise_animation := "cruise"
 @export var push_animation := "push"
@@ -15,11 +22,22 @@ extends "res://scripts/toon_model.gd"
 @export var blend_time := 0.35         ## Mjuk övergång mellan lägena (sekunder).
 @export var cruise_speed := 1.0        ## Uppspelningshastighet för åkloopen.
 @export var steer_smoothing := 6.0     ## Hur snabbt kroppen följer styrningen in i svängen.
+@export_group("Rullskridskor")
+@export var stride_hold := 0.75        ## Så länge en spark ger skär (s); köade sparkar förlänger.
+@export var stride_below := 5.5        ## Under den här farten (m/s) skär åkaren av sig själv.
+@export var stride_rate := 1.2         ## Skärens takt (uppspelningshastighet) …
+@export var stride_rate_fast := 0.5    ## … plus så här mycket vid toppfart.
+@export var effort_smoothing := 5.0    ## Hur mjukt åkaren går mellan glid och skär.
 
 const LOOP_STATES := ["ride", "brake", "tuck", "grind_5050", "grind_boardslide", "grind_feeble",
 		"fall_left", "fall_right"]
 const FALLS := ["fall_left", "fall_right"]
 const SHOTS := ["push", "ollie", "kickflip", "shoveit"]
+## Rullskridskorna: animationer som ersätter skateboardens (läge -> animation).
+const SKATE_ANIMS := {"cruise": "skate_glide", "lean_left": "skate_carve_left",
+		"lean_right": "skate_carve_right", "brake": "skate_brake", "tuck": "skate_tuck"}
+const SKATE_LOOPS := ["skate_glide", "skate_carve_left", "skate_carve_right", "skate_stride",
+		"skate_brake", "skate_tuck"]
 
 var _anim: AnimationPlayer
 var _tree: AnimationTree
@@ -34,6 +52,10 @@ var _steer_target := 0.0
 var _steer := 0.0
 var _fallen := false
 var _ragdoll: PhysicalBoneSimulator3D
+var _skates := false
+var _stride_left := 0.0
+var _effort := 0.0
+var _speed := 0.0
 
 
 func _ready() -> void:
@@ -43,6 +65,7 @@ func _ready() -> void:
 		push_warning("character.glb saknar AnimationPlayer")
 		return
 	_anim = players[0]
+	_skates = outfit == "alpine" and _anim.has_animation("skate_stride")
 	var skels := find_children("*", "Skeleton3D", true, false)
 	if not skels.is_empty():
 		_balance = preload("res://scripts/rider_balance.gd").new()
@@ -53,7 +76,7 @@ func _ready() -> void:
 		_ragdoll.name = "Ragdoll"
 		skels[0].add_child(_ragdoll)
 		# Alpvägen: rullskridskor på fötterna i stället för skateboarden (som scenen inte har).
-		if outfit == "alpine":
+		if _skates:
 			var skates := preload("res://scripts/roller_skates.gd").new()
 			skates.name = "RollerSkates"
 			skels[0].add_child(skates)
@@ -69,6 +92,9 @@ func _ready() -> void:
 	for n in FALLS:
 		if _anim.has_animation(n):
 			_anim.get_animation(n).loop_mode = Animation.LOOP_NONE   # blir sittande på slutet
+	if _skates:
+		for n in SKATE_LOOPS:
+			_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	_anim.stop()
 	_build_tree()
 	if start_with_push and _anim.has_animation(push_animation):
@@ -79,7 +105,7 @@ func _ready() -> void:
 
 func _anim_node(anim_name: String) -> AnimationNodeAnimation:
 	var a := AnimationNodeAnimation.new()
-	a.animation = anim_name
+	a.animation = SKATE_ANIMS.get(anim_name, anim_name) if _skates else anim_name
 	return a
 
 
@@ -96,7 +122,17 @@ func _build_tree() -> void:
 	bt.add_node("steer", steer, Vector2(0, 0))
 	var speed := AnimationNodeTimeScale.new()
 	bt.add_node("ride_speed", speed, Vector2(200, 0))
-	bt.connect_node("ride_speed", 0, "steer")
+	if _skates:
+		# Rullskridskor: glid/sväng ↔ skär, i takt med varandra.
+		var effort := AnimationNodeBlend2.new()
+		effort.sync = true
+		bt.add_node("effort", effort, Vector2(100, 0))
+		bt.add_node("stride", _anim_node("skate_stride"), Vector2(0, 120))
+		bt.connect_node("effort", 0, "steer")
+		bt.connect_node("effort", 1, "stride")
+		bt.connect_node("ride_speed", 0, "effort")
+	else:
+		bt.connect_node("ride_speed", 0, "steer")
 	# Lägen som loopar.
 	_state_node = AnimationNodeTransition.new()
 	_state_node.xfade_time = blend_time
@@ -134,6 +170,8 @@ func _process(delta: float) -> void:
 		return
 	_steer = lerpf(_steer, _steer_target, 1.0 - exp(-steer_smoothing * delta))
 	_tree.set("parameters/steer/blend_position", _steer)
+	if _skates:
+		_update_effort(delta)
 	# Begäran tas emot vid trädets nästa uppdatering: ge den en stund innan vi läser "active".
 	if _shot != "":
 		_shot_age += delta
@@ -160,6 +198,28 @@ func _fire(anim_name: String, fade_in: float, fade_out: float) -> void:
 	_shot_age = 0.0
 
 
+## Rullskridskor: skär efter en spark och när det går långsamt, annars glid. Skären vägs
+## ner i svängar (där carvingen tar över) och i högsta takt vid hög fart.
+func _update_effort(delta: float) -> void:
+	_stride_left = maxf(_stride_left - delta, 0.0)
+	var want := 0.0
+	if _state == "ride" and not _fallen:
+		if _stride_left > 0.0:
+			want = 1.0
+		elif _speed > 0.3 and _speed < stride_below:
+			want = 1.0 - smoothstep(stride_below * 0.7, stride_below, _speed)
+		want *= 1.0 - 0.5 * absf(_steer)
+	_effort = lerpf(_effort, want, 1.0 - exp(-effort_smoothing * delta))
+	_tree.set("parameters/effort/blend_amount", _effort)
+	var fast := clampf(_speed / 20.0, 0.0, 1.0)
+	_tree.set("parameters/ride_speed/scale", lerpf(cruise_speed, stride_rate + stride_rate_fast * fast, _effort))
+
+
+## Farten (m/s), för rullskridskornas skär. Anropas av spelaren varje bildruta.
+func set_speed(speed: float) -> void:
+	_speed = speed
+
+
 ## Loopande åkning: knäna fjädrar, armarna balanserar, hår och remmar i vinden.
 func cruise() -> void:
 	_set_state("ride", blend_time)
@@ -167,6 +227,10 @@ func cruise() -> void:
 
 ## Bakre foten sparkar fart i backen; tonar sedan tillbaka till åkningen av sig själv.
 func push() -> void:
+	if _skates:
+		_stride_left = maxf(_stride_left, 0.0) + stride_hold
+		_stride_left = minf(_stride_left, stride_hold * 2.0)
+		return
 	_fire(push_animation, 0.2, 0.3)
 
 
@@ -283,4 +347,8 @@ func set_lean(angle: float) -> void:
 func current_animation() -> String:
 	if _shot != "":
 		return _shot
+	if _skates and _state in ["ride", "brake", "tuck"]:
+		if _state == "ride":
+			return "skate_stride" if _effort > 0.5 else "skate_glide"
+		return SKATE_ANIMS[_state]
 	return cruise_animation if _state == "ride" else _state
