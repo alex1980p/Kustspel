@@ -2,6 +2,8 @@ extends Control
 ## Synliga touchknappar på mobilen (flera fingrar samtidigt), nere till vänster
 ## (som Q/E/Shift/space):  Shove-it | Kickflip
 ##                         Huka     | Ollie
+## Alpvägen (rullskridskor):  Sladd | Manual
+##                             Huka  | Hopp (håll i luften: 360 grab)
 ## Styra, sparka och bromsa görs med fingret på resten av skärmen (touch_controls.gd).
 ## Knapparna trycker spelets vanliga inputs (steer_left, push, ollie...), så de gör exakt
 ## samma sak som tangenterna. Svep och tryck utanför knapparna fungerar som förut.
@@ -10,13 +12,25 @@ const INK := Color(0.10, 0.20, 0.32)
 const CREAM := Color(1.0, 0.97, 0.90)
 const WARM := Color(1.0, 0.86, 0.62)
 
-## [id, text, action, håll?, form]
+const COURSE := preload("res://scripts/course.gd")
+
+## [id, text, action, håll?, form, plats]  plats: big (stor, nere till höger), bl (nere till
+## vänster), tl (uppe till vänster), tr (uppe till höger). "\n" i texten = en mindre andra rad.
 const BUTTONS := [
-	["tuck", "Huka", "tuck", true, "round"],
-	["shoveit", "Shove-it", "shoveit", false, "round"],
-	["kickflip", "Kickflip", "kickflip", false, "round"],
-	["ollie", "Ollie", "ollie", false, "big"],
+	["tuck", "Huka", "tuck", true, "round", "bl"],
+	["shoveit", "Shove-it", "shoveit", false, "round", "tl"],
+	["kickflip", "Kickflip", "kickflip", false, "round", "tr"],
+	["ollie", "Ollie", "ollie", false, "big", "big"],
 ]
+## Alpvägen: rullskridskornas tricks (alpine_tricks.gd). Alla hålls in.
+const ALPINE_BUTTONS := [
+	["tuck", "Huka", "tuck", true, "round", "bl"],
+	["slide", "Sladd", "powerslide", true, "round", "tl"],
+	["manual", "Manual", "manual", true, "round", "tr"],
+	["grab", "Hopp\nhåll: 360", "grab", true, "big", "big"],
+]
+
+var _buttons: Array = BUTTONS
 
 var font: Font
 var _rects := {}            # id -> Rect2
@@ -29,6 +43,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_to_group("touch_buttons")
+	_buttons = ALPINE_BUTTONS if COURSE.LEVEL == "alpine" else BUTTONS
 	get_viewport().size_changed.connect(_layout)
 	visibility_changed.connect(_release_all)
 	_layout()
@@ -44,14 +59,16 @@ func _layout() -> void:
 	#                                          [Huka]     [Ollie]
 	var big := u * 0.18
 	var small := u * 0.145
-	var ollie_c := Vector2(m + small + gap + big * 0.5, bottom - big * 0.5)
-	_rects["ollie"] = Rect2(ollie_c - Vector2.ONE * big * 0.5, Vector2.ONE * big)
-	var tuck_c := Vector2(m + small * 0.5, ollie_c.y + (big - small) * 0.5)
-	_rects["tuck"] = Rect2(tuck_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
-	var kick_c := Vector2(ollie_c.x, ollie_c.y - (big + small) * 0.5 - gap)
-	_rects["kickflip"] = Rect2(kick_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
-	var shove_c := Vector2(tuck_c.x, kick_c.y)
-	_rects["shoveit"] = Rect2(shove_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)
+	var big_c := Vector2(m + small + gap + big * 0.5, bottom - big * 0.5)
+	var bl_c := Vector2(m + small * 0.5, big_c.y + (big - small) * 0.5)
+	var tr_c := Vector2(big_c.x, big_c.y - (big + small) * 0.5 - gap)
+	var tl_c := Vector2(bl_c.x, tr_c.y)
+	var slots := {"big": Rect2(big_c - Vector2.ONE * big * 0.5, Vector2.ONE * big),
+		"bl": Rect2(bl_c - Vector2.ONE * small * 0.5, Vector2.ONE * small),
+		"tr": Rect2(tr_c - Vector2.ONE * small * 0.5, Vector2.ONE * small),
+		"tl": Rect2(tl_c - Vector2.ONE * small * 0.5, Vector2.ONE * small)}
+	for b in _buttons:
+		_rects[b[0]] = slots[b[5]]
 	queue_redraw()
 
 
@@ -61,7 +78,7 @@ func claims(pos: Vector2) -> bool:
 
 
 func _hit(pos: Vector2, grow := 1.0) -> String:
-	for b in BUTTONS:
+	for b in _buttons:
 		var r: Rect2 = _rects[b[0]]
 		if r.grow(r.size.x * (grow - 1.0) * 0.5).has_point(pos):
 			return b[0]
@@ -91,7 +108,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _spec(id: String) -> Array:
-	for b in BUTTONS:
+	for b in _buttons:
 		if b[0] == id:
 			return b
 	return []
@@ -144,7 +161,7 @@ func _draw() -> void:
 	if font == null:
 		font = get_theme_default_font()
 	var u := minf(get_viewport_rect().size.x, get_viewport_rect().size.y)
-	for b in BUTTONS:
+	for b in _buttons:
 		var id: String = b[0]
 		var r: Rect2 = _rects[id]
 		var on := _held.has(id) or _flash.has(id)
@@ -173,12 +190,21 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(dir * a, 0.0),
 					c + Vector2(-dir * a * 0.75, -a), c + Vector2(-dir * a * 0.75, a)]), fg)
 			continue
-		var text: String = b[1]
+		var lines: PackedStringArray = (b[1] as String).split("\n")
+		var text: String = lines[0]
 		var fs := int(u * 0.036)
 		if b[4] == "big":
 			fs = int(u * 0.048)
 		elif text.length() > 5:
 			fs = int(u * 0.03)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		var pos := Vector2(r.get_center().x - ts.x * 0.5, r.get_center().y + font.get_ascent(fs) * 0.5 - font.get_descent(fs) * 0.35)
+		var cy := r.get_center().y
+		var sub_fs := int(u * 0.024)
+		if lines.size() > 1:
+			cy -= sub_fs * 0.55
+		var pos := Vector2(r.get_center().x - ts.x * 0.5, cy + font.get_ascent(fs) * 0.5 - font.get_descent(fs) * 0.35)
 		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
+		if lines.size() > 1:
+			var ss := font.get_string_size(lines[1], HORIZONTAL_ALIGNMENT_CENTER, -1, sub_fs)
+			draw_string(font, Vector2(r.get_center().x - ss.x * 0.5, pos.y + sub_fs * 1.25), lines[1],
+					HORIZONTAL_ALIGNMENT_LEFT, -1, sub_fs, Color(fg, fg.a * 0.8))

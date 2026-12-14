@@ -33,6 +33,9 @@ const CHEER_GAIN_DB := 6.0                ## Inspelningen är tyst – lyft den.
 @export var active_distance := 45.0      ## Längre bort än så animeras ingen.
 @export var seed_value := 0              ## 0 = slumpa utifrån läget.
 
+## Markens höjd (världens y) under en världspunkt; sätts av banor med lutande mark (alpvägen),
+## så att varje åskådare står på marken. Tom = alla står på gruppens plan.
+var ground_height: Callable
 var _spectators: Array[AnimationPlayer] = []
 var _player: Node3D
 var _cheer_left := 0.0
@@ -82,6 +85,10 @@ func _spawn(rng: RandomNumberGenerator) -> void:
 		var u := (i + rng.randf_range(0.2, 0.8)) / count
 		sp.position = Vector3((u - 0.5) * length, 0.0, rng.randf_range(0.0, depth))
 		sp.rotation.y = rng.randf_range(-0.35, 0.35)
+		if ground_height.is_valid():
+			var gp := _root.global_transform * sp.position
+			gp.y = float(ground_height.call(gp))
+			sp.position = _root.global_transform.affine_inverse() * gp
 		_root.add_child(sp)
 		var ap := sp.get_node("AnimationPlayer") as AnimationPlayer
 		ap.speed_scale = rng.randf_range(0.85, 1.15)

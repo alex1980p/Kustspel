@@ -1,6 +1,7 @@
 extends SceneTree
 ## Alpbanan: målgång, grind på vägräcket, vurpa mot kanten, omstart, banbyte och
-## rullskridskornas rörelser (skate: skär, glid, sväng, broms, tuck).
+## rullskridskornas rörelser (skate: skär, glid, sväng, broms, tuck) och alpvägens tricks
+## (tricks: powerslide med boost, hopp + 360 grab, misslyckad grab, manual med balans).
 const COURSE := preload("res://scripts/course.gd")
 const ALLEY := preload("res://scripts/alley.gd")
 var main: Node
@@ -38,6 +39,7 @@ func _physics_process(d: float) -> bool:
 		"crash": return _crash()
 		"switch": return _switch()
 		"skate": return _skate()
+		"tricks": return _tricks()
 	return true
 func _finish() -> bool:
 	if step == 0:
@@ -99,6 +101,96 @@ func _skate() -> bool:
 		p.touch_tuck = false
 		return done()
 	return t > 30.0 and done()
+var _v0 := 0.0
+var _t0 := 0.0
+var _bailed := false
+var _maxspin := 0.0
+func _tricks() -> bool:
+	var tr: Node = p.get("alpine_tricks")
+	var ch: Node = main.get_node("Player/Visual/Rider/Character")
+	var anim := str(ch.current_animation())
+	if main.get_node("Hazards").process_mode != Node.PROCESS_MODE_DISABLED:
+		main.get_node("Hazards").process_mode = Node.PROCESS_MODE_DISABLED
+		p.trick_bailed.connect(func(): _bailed = true)
+	if absf(p.lateral) > 1.0: p.lateral *= 0.9
+	var st: int = tr.state if tr else -1
+	match step:
+		0:
+			check(tr != null, "alpvägen har trickmodulen")
+			if tr == null: return done()
+			step = 1
+		1:  # Fart, sedan sladd i 1,3 s.
+			p.forward_speed = maxf(p.forward_speed, 14.0)
+			if t > 2.0:
+				Input.action_press("powerslide"); _t0 = t; step = 2
+		2:
+			if t - _t0 > 0.3 and t - _t0 < 0.316:
+				check(st == tr.State.POWERSLIDE, "sladden startar (state %d)" % st)
+				check(anim.begins_with("skate_slide"), "sladdanimationen spelas (%s)" % anim)
+			if t - _t0 > 1.3:
+				check(tr.slide_meter > 0.7, "mätaren byggs upp (%.2f)" % tr.slide_meter)
+				_v0 = p.forward_speed
+				Input.action_release("powerslide"); _t0 = t; step = 3
+		3:
+			if t - _t0 > 0.1:
+				check(st == tr.State.RIDE, "släppt: tillbaka till vanlig åkning")
+				check(p.forward_speed > _v0 + 3.0, "boost ut ur sladden (%.1f -> %.1f m/s)" % [_v0, p.forward_speed])
+				check(game.combo_names.has("Powerslide"), "Powerslide i kombon (%s)" % [game.combo_names])
+				step = 4; _t0 = t
+		4:  # Hopp + 360 grab, släpps i tid.
+			if t - _t0 > 0.6:
+				Input.action_press("grab"); _t0 = t; _maxspin = 0.0; step = 5
+		5:
+			_maxspin = maxf(_maxspin, tr.spin)
+			if t - _t0 > 0.05 and t - _t0 < 0.066:
+				check(p.airborne, "hoppet lyfter")
+			if t - _t0 > 0.3:
+				Input.action_release("grab"); step = 6
+		6:
+			_maxspin = maxf(_maxspin, tr.spin)
+			if not p.airborne:
+				check(_maxspin > 1.0, "kroppen snurrade (%.1f rad)" % _maxspin)
+				check(not _bailed, "landade rent")
+				check(game.combo_names.has("360 Grab"), "360 Grab i kombon (%s)" % [game.combo_names])
+				step = 7; _t0 = t
+		7:  # Håller greppet ända ner: vingel och tappad fart.
+			p.forward_speed = maxf(p.forward_speed, 12.0) if t - _t0 < 0.5 else p.forward_speed
+			if t - _t0 > 0.6:
+				Input.action_press("grab"); _t0 = t; _v0 = p.forward_speed; step = 8
+		8:
+			if not p.airborne and t - _t0 > 0.2:
+				Input.action_release("grab")
+				check(_bailed, "landning med greppet kvar ger vingel")
+				check(p.forward_speed < _v0 * 0.6, "och tappad fart (%.1f -> %.1f)" % [_v0, p.forward_speed])
+				step = 9; _t0 = t
+		9:  # Manual med parering: står i 3 s, kombon står still.
+			p.forward_speed = maxf(p.forward_speed, 9.0)
+			if t - _t0 > 1.0:
+				Input.action_press("manual"); _t0 = t; step = 10
+		10:
+			p.touch_steer = clampf(-tr.balance * 3.0 - tr.balance_vel * 1.2, -1.0, 1.0)
+			if t - _t0 > 0.3 and t - _t0 < 0.316:
+				check(st == tr.State.MANUAL and anim == "skate_manual", "manualen startar (%s)" % anim)
+				check(game.get("_balance_bar").visible, "balansmätaren syns")
+			if t - _t0 > 3.0:
+				check(st == tr.State.MANUAL, "pareringen håller balansen i 3 s")
+				check(game.combo_mult > 0 and game.combo_timer > 2.0, "kombon lever under manualen")
+				Input.action_release("manual"); p.touch_steer = 0.0; step = 11; _t0 = t
+		11:  # Manual utan parering: tippar över.
+			if t - _t0 > 1.0:
+				Input.action_press("manual"); _t0 = t; step = 12
+		12:
+			p.touch_steer = 0.0
+			if st != tr.State.MANUAL and t - _t0 > 0.2:
+				check(t - _t0 < 8.0, "utan parering tippar man (%.1f s)" % (t - _t0))
+				check(not p.is_crashed, "ingen vurpa, bara vingel")
+				Input.action_release("manual")
+				return done()
+			if t - _t0 > 10.0:
+				check(false, "tippade aldrig")
+				Input.action_release("manual")
+				return done()
+	return t > 60.0 and done()
 func _grind() -> bool:
 	if t < 3.0 and fmod(t, 0.5) < d_(): p.push()
 	if step == 0 and t > 3.0:

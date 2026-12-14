@@ -91,6 +91,8 @@ var combo_lights := 0          # samlarobjekt plockade under den pågående komb
 var _combo_sub: Label
 var _balance_bar: Control
 var _balance_dot: ColorRect
+var _meter_bar: Control          # alpvägen: sladdens mätare (fylls medan man sladdar)
+var _meter_fill: ColorRect
 var _banner: Label
 var _hype_label: Label
 var _hype_tween: Tween
@@ -195,6 +197,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif state == State.PLAYING:
 		if event.is_action_pressed("push"):
 			_player.push()
+		elif _player.get("alpine_tricks") != null:
+			return          # alpvägen: tricksen läses av alpine_tricks.gd (samma tangenter)
 		elif event.is_action_pressed("ollie"):
 			_player.do_trick("ollie")
 		elif event.is_action_pressed("kickflip"):
@@ -337,6 +341,33 @@ func _combo_add(move: String, points: float) -> void:
 	combo_timer = COMBO_WINDOW
 
 
+## Alpvägens tricks (alpine_tricks.gd): move != "" och new_move = en ny rörelse i kombon
+## (multiplikatorn ökar, namnet visas); annars läggs poängen till pågående rörelse.
+func trick_points(move: String, points: float, new_move: bool) -> void:
+	if state != State.PLAYING:
+		return
+	if new_move or combo_mult == 0:
+		_combo_add(move if move != "" else "Manual", points)
+		if move != "":
+			_popup(move + "!")
+	else:
+		combo_points += points
+
+
+## Tricket misslyckades (t.ex. tippade ur en manual): kombon bryts.
+func trick_failed(message: String) -> void:
+	if combo_mult > 0:
+		_break_combo(message)
+	else:
+		_popup(message)
+
+
+## Tricket avslutades rent: kombon får ett nytt tidsfönster att länka nästa rörelse i.
+func trick_keep_combo() -> void:
+	if combo_mult > 0:
+		combo_timer = COMBO_WINDOW
+
+
 func _on_grind_started(grind_name: String, _surface: String) -> void:
 	_grind_name = grind_name
 	_grind_last_len = 0.0
@@ -391,6 +422,8 @@ func _bank_combo() -> void:
 
 func _update_combo(delta: float) -> void:
 	var grinding: bool = _player.get("grind") != ""
+	var tricks: Node = _player.get("alpine_tricks")
+	var manual: bool = tricks != null and tricks.is_manual()
 	# Poäng per grindad meter.
 	if grinding and _grind_name != "":
 		var length: float = _player.get("grind_length")
@@ -398,7 +431,8 @@ func _update_combo(delta: float) -> void:
 		_grind_last_len = length
 	if combo_mult > 0 and state == State.PLAYING:
 		# Timern står still i luften och på kanten.
-		if not grinding and _player.get("air_height") <= 0.0:
+		# Manualen är bryggan mellan tricks: kombon lever så länge den hålls.
+		if not grinding and not manual and _player.get("air_height") <= 0.0:
 			combo_timer -= delta
 		var names := " + ".join(combo_names.slice(maxi(combo_names.size() - 4, 0)))
 		if combo_names.size() > 4:
@@ -407,18 +441,25 @@ func _update_combo(delta: float) -> void:
 			names += ("  +  " if names != "" else "") + "%d lyktor" % combo_lights
 		_combo_label.text = names
 		_combo_sub.text = "%s × %d" % [_thousands(int(round(combo_points))), combo_mult]
-		var a := clampf(combo_timer / 0.6, 0.35, 1.0) if not grinding else 1.0
+		var a := clampf(combo_timer / 0.6, 0.35, 1.0) if not (grinding or manual) else 1.0
 		_combo_label.modulate = Color(1, 1, 1, a)
 		_combo_sub.modulate = Color(1, 1, 1, a)
 		if combo_timer <= 0.0:
 			_bank_combo()
 	# Balansmätaren under grinden.
-	_balance_bar.visible = grinding and state == State.PLAYING
+	_balance_bar.visible = (grinding or manual) and state == State.PLAYING
 	if _balance_bar.visible:
-		var b: float = clampf(_player.get("grind_balance"), -1.0, 1.0)
+		var b: float = clampf(tricks.balance if manual else _player.get("grind_balance"), -1.0, 1.0)
 		var w := _balance_bar.size.x
 		_balance_dot.position.x = (b * 0.5 + 0.5) * (w - _balance_dot.size.x)
 		_balance_dot.color = Color(1.0, 0.97, 0.9).lerp(Color(1.0, 0.45, 0.35), smoothstep(0.45, 0.95, absf(b)))
+	# Sladdens mätare (alpvägen): fylls medan man håller sladden, ger boost när man släpper.
+	var sliding: bool = tricks != null and tricks.state == tricks.State.POWERSLIDE
+	_meter_bar.visible = sliding and state == State.PLAYING
+	if _meter_bar.visible:
+		var m: float = tricks.slide_meter
+		_meter_fill.size.x = (_meter_bar.size.x - 4.0) * m
+		_meter_fill.color = Color(1.0, 0.86, 0.62).lerp(Color(1.0, 0.62, 0.3), smoothstep(0.7, 1.0, m))
 
 
 ## "Åk igen": tona till helt och ladda om banan, sedan åker man direkt.
@@ -562,6 +603,28 @@ func _build_ui() -> void:
 	_balance_dot.size = Vector2(14, 14)
 	_balance_bar.add_child(_balance_dot)
 	add_child(_balance_bar)
+
+	# --- Sladdmätare (alpvägen, syns bara under en powerslide)
+	_meter_bar = Control.new()
+	_meter_bar.anchor_left = 0.5
+	_meter_bar.anchor_right = 0.5
+	_meter_bar.anchor_top = 0.84
+	_meter_bar.anchor_bottom = 0.84
+	_meter_bar.offset_left = -130
+	_meter_bar.offset_right = 130
+	_meter_bar.offset_bottom = 14
+	_meter_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_meter_bar.visible = false
+	var mtrack := Panel.new()
+	mtrack.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mtrack.add_theme_stylebox_override("panel", sb)
+	mtrack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_meter_bar.add_child(mtrack)
+	_meter_fill = ColorRect.new()
+	_meter_fill.position = Vector2(2, 2)
+	_meter_fill.size = Vector2(0, 10)
+	_meter_bar.add_child(_meter_fill)
+	add_child(_meter_bar)
 
 	# --- Game over
 	_over = _full_rect()

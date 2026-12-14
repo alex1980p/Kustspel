@@ -56,6 +56,12 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
   (sektion `score` för kusten, `score_<bana>` annars).
 - **Delat:** `hazards.gd` (ramper, funbox, pölar), `collectibles.gd`, `hud.gd`, `audio.gd`,
   `FinishLine.tscn` (alpvägen anropar `_on_launched()` och rullar ut innan resultatet).
+- **Alpvägens tricks:** `alpine_tricks.gd` (barn till spelaren, `player.alpine_tricks`, null på
+  kusten): state machine RIDE/POWERSLIDE/AIR/GRAB/UNWIND/MANUAL. Actions `powerslide` (Q),
+  `grab` (mellanslag: hopp, håll i luften = 360 grab) och `manual` (E); mobilknappar Sladd,
+  Manual, Hopp och Huka (`touch_buttons.gd`). Poäng via `game.trick_points()`; manualen håller
+  kombon vid liv och använder balansmätaren. Spelaren läser `drift_scale`, `side_scale`,
+  `edge_safe` och `visual_basis()`; `pop_jump()` och `on_landed()` kopplar hopp och landning.
 - **Mobil:** `platform.gd` (är det mobil?), `touch_controls.gd` (dra för att styra, tryck för
   att sparka, svep ner för att bromsa), `touch_buttons.gd` (Ollie, Kickflip, Shove-it, Huka),
   `rotate_prompt.gd` (spelas stående), `perf_governor.gd` (sänker grafiken stegvis vid låg FPS),
@@ -107,7 +113,8 @@ Godot --headless --path . --export-release "Web" build/web/index.html
 - `--mobile` efter `--` får spelet att bete sig som på mobil.
 - Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
-  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate`.
+  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks`,
+  `test_buttons -- --mobile`.
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
 - Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.

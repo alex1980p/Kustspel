@@ -13,6 +13,8 @@ extends CharacterBody3D
 ##  kanten i hög fart. Under grinden: Q = boardslide, E = feeble, ↑ = 50-50, mellanslag = hoppa av.
 ##  Håll balansen med ← → (styr emot åt motsatt håll mot det du tippar åt).
 ## Positionen räknas fram från vägkurvan, så åkaren följer S-kurvorna och lutningen exakt.
+## Alpvägen: rullskridskornas tricks (Powerslide, 360 Grab, Manual) i alpine_tricks.gd, som
+##  läggs till som barn och läses här via alpine_tricks (null på kustvägen).
 
 @export var start_speed := 8.0          ## Rullfart nedför utan att sparka (m/s).
 @export var max_speed := 20.0           ## Högsta fart man kan sparka upp till.
@@ -218,6 +220,9 @@ var _air_trick := false       # pågående trick under en flygning från en ramp
 var _air_tricks: Array[String] = []   # klara luft-trick som räknas när man landar rent
 const WATER_GRAVITY := 9.8 * 1.4
 
+## Alpvägens tricks (alpine_tricks.gd), eller null på kustvägen.
+var alpine_tricks: Node = null
+
 ## Finalen: utflygningen från rampen (kroppen flyger på riktigt, så att Area3D-zonerna ser den).
 var finale := false
 var in_water := false
@@ -231,6 +236,10 @@ func _ready() -> void:
 	_rider_base_y = _rider.position.y
 	_sparks = _make_sparks()
 	_visual.add_child(_sparks)
+	if COURSE.LEVEL == "alpine":
+		alpine_tricks = preload("res://scripts/alpine_tricks.gd").new()
+		alpine_tricks.name = "AlpineTricks"
+		add_child(alpine_tricks)
 
 
 ## Börja åka: första sparken.
@@ -647,6 +656,8 @@ func _physics_process(delta: float) -> void:
 			_update_grind(delta, steer)
 			steer = 0.0
 		else:
+			if alpine_tricks:
+				steer = alpine_tricks.update(delta, steer)
 			if airborne:
 				steer *= air_control
 			_update_speed(delta)
@@ -660,7 +671,8 @@ func _physics_process(delta: float) -> void:
 				_launch()
 	else:
 		forward_speed = 0.0
-	var side_max := max_side_speed * (tuck_steer if tucking else 1.0)
+	var trick_side: float = alpine_tricks.side_scale if alpine_tricks else 1.0
+	var side_max := max_side_speed * (tuck_steer if tucking else 1.0) * trick_side
 	var response := tuck_steer_response if tucking else (touch_steer_response if _touch_steering else steer_response)
 	_side_speed = lerpf(_side_speed, steer * side_max, 1.0 - exp(-response * delta))
 	tuck_amount = lerpf(tuck_amount, 1.0 if tucking else 0.0, 1.0 - exp(-4.0 * delta))
@@ -668,6 +680,8 @@ func _physics_process(delta: float) -> void:
 	# Farten drar åt ytterkanten i kurvorna (växer med farten i kvadrat).
 	var curv: float = road.path.curvature(distance)
 	drift = -curv * forward_speed * forward_speed * curve_drift if active else 0.0
+	if alpine_tricks:
+		drift *= alpine_tricks.drift_scale        # sladden greppar i kurvorna
 	var side_vel := _side_speed + drift
 
 	var prev_d := distance
@@ -713,7 +727,8 @@ func _physics_process(delta: float) -> void:
 		var threshold := INF if fast <= 0.0 else lerpf(max_side_speed * 1.05, crash_side_speed, clampf(fast, 0.0, 1.0))
 		if tucking and forward_speed > max_speed * 0.9:
 			threshold = tuck_crash_side_speed            # i full tuck räcker en lätt glidning in i kanten
-		if crash_enabled and active and not is_crashed and trick == "" and into_edge > threshold:
+		var slide_safe: bool = alpine_tricks != null and alpine_tricks.edge_safe
+		if crash_enabled and active and not is_crashed and trick == "" and into_edge > threshold and not slide_safe:
 			_crash(signf(lateral))
 		lateral = clampf(lateral, -limit, limit)
 		_side_speed = 0.0
@@ -945,6 +960,8 @@ func _update_visual(delta: float) -> void:
 			pitch_target = atan(_g_slope)   # gränden, ramper och lådor
 	_terrain_pitch = lerpf(_terrain_pitch, pitch_target, 1.0 - exp(-(5.0 if _terrain_air else 14.0) * delta))
 	_visual.basis = Basis(Vector3.RIGHT, _terrain_pitch) * Basis(Vector3.UP, _yaw) * _grind_b
+	if alpine_tricks and not is_crashed:
+		_visual.basis = _visual.basis * alpine_tricks.visual_basis()
 	_sparks.emitting = grind != ""
 
 	# Snurra hjulen kring axeln (lokal X); ovansidan rör sig framåt (-Z).
@@ -1242,6 +1259,8 @@ func _update_terrain(delta: float) -> void:
 				_knee_v += 0.7 + hit * 1.5
 				landed.emit(hit)
 			_land_air_tricks()
+			if alpine_tricks:
+				alpine_tricks.on_landed()
 		return
 	# På marken: skulle brädan ha hamnat ovanför marken om den fick flyga fritt?
 	var ballistic := air_height + _fall_v * delta - 0.5 * GRAVITY * delta * delta
@@ -1253,6 +1272,25 @@ func _update_terrain(delta: float) -> void:
 	air_height = g
 	_fall_v = _launch_v(gv)
 	_grounded = true
+
+
+## Hopp från marken (alpvägens hoppknapp): en riktig kastbana, som över ett krön, så att
+## man kan göra luft-trick (360 grab) och landar när marken tar emot.
+func pop_jump(height: float) -> void:
+	if not active or is_crashed or airborne or grind != "" or trick != "":
+		return
+	if braking:
+		_set_braking(false)
+	if tucking:
+		_set_tucking(false)
+	_fall_v = minf(sqrt(2.0 * GRAVITY * height) + maxf(_fall_v, 0.0) * 0.3, MAX_POP_V)
+	air_height += 0.01
+	_terrain_air = true
+	_grounded = false
+	airborne = true
+	_push_left = 0.0
+	_push_queue = 0
+	took_off.emit()
 
 
 ## Markens fart uppåt, begränsad: en brant sida (t.ex. när man kör upp på en ramp

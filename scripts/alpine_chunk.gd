@@ -351,7 +351,32 @@ func _place_finish() -> void:
 	var x: Vector3 = path.right(COURSE.FINISH_S)
 	fin.transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), _sample(COURSE.FINISH_S, 0.0, 0.0))
 	fin.name = "FinishLine"
+	# Publiken står på den lutande marken (vägen sluttar och vägrenarna lutar).
+	for crowd in fin.find_children("Crowd*", "Node3D", false, false):
+		crowd.set("ground_height", _ground_y)
 	add_child(fin)
+
+
+## Markens höjd (världens y) under världspunkten gp: vägläge och sidoläge räknas fram från
+## mittlinjen, höjden tas ur tvärsnittets profiler.
+func _ground_y(gp: Vector3) -> float:
+	var lp := to_local(gp)
+	var s := COURSE.FINISH_S
+	for i in 4:
+		s += (lp - _sample(s, 0.0, 0.0)).dot(path.forward_flat(s))
+	var lat := (lp - _sample(s, 0.0, 0.0)).dot(path.right(s))
+	var pts: Array[Vector2] = []
+	for prof: PackedVector2Array in _profiles(s).values():
+		for q in prof:
+			pts.append(q)
+	pts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var h := pts[0].y if lat < pts[0].x else pts[-1].y
+	for i in pts.size() - 1:
+		if lat >= pts[i].x and lat <= pts[i + 1].x:
+			var span := pts[i + 1].x - pts[i].x
+			h = pts[i].y if span < 1e-4 else lerpf(pts[i].y, pts[i + 1].y, (lat - pts[i].x) / span)
+			break
+	return to_global(_sample(s, lat, h)).y
 
 
 # ---------------------------------------------------------------- material

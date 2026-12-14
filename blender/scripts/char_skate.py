@@ -14,6 +14,11 @@ Loopar, alla SKATE_LOOP bildrutor långa och i samma fas (Godot blandar dem med 
     skate_carve_right  spegelvänt
     skate_brake        stoppklacken släpar: bakre foten bakom med tån mot asfalten
     skate_tuck         djup hukning med fötterna bredvid varandra
+Alpvägens tricks (scripts/alpine_tricks.gd):
+    skate_slide_left/right  powerslide: bred, djup hukning, kroppen lutar in i svängen, inre
+                            handen nära asfalten (spelet vrider hela åkaren på tvären)
+    skate_grab              360 grab: knäna uppdragna, höger hand greppar höger skridsko
+    skate_manual            manual: lutar bakåt med armarna ute (spelet lyfter framhjulen)
 
 Riggen: +Y = framåt, +X = höger, +Z = upp. Fotlederna står i vila vid z = 0.1 och sulan på
 däckets höjd (z ~ 0); skridskorna (roller_skates.gd) sitter under sulan, så "marken" för
@@ -181,6 +186,53 @@ def tuck(t):
         armL=-0.05, armR=-0.05, armL_fwd=1.2, armR_fwd=1.2, elbow=0.25)
 
 
+def slide(t, s):
+    """Powerslide åt s (+1 höger, -1 vänster). Hela åkaren vrids på tvären i spelet, så här
+    står fötterna brett och rakt fram; kroppen hukar djupt och lutar in mot svängens insida
+    (åt sidan s), blicken längs färdriktningen och den inre handen nära asfalten."""
+    w = math.tau * t
+    j = 0.012 * math.sin(4 * w) + 0.006 * math.sin(7 * w)      # skrapet mot asfalten
+    p = _base(
+        hips=(0.07 * s, -0.02, -0.27 + j),
+        hips_roll=0.2 * s,
+        twist=0.12 * s,
+        lean=0.3,
+        side=0.1 * s,
+        look=0.05, turn=0.75 * s, tilt=-0.08 * s,
+        footL=(-0.25, 0.04, 0.0), footR=(0.25, -0.04, 0.0), yawL=-0.05, yawR=0.05,
+        edgeL=0.16 * s, edgeR=0.16 * s,
+        elbow=-0.25,
+    )
+    lead, trail = ("L", "R") if s > 0 else ("R", "L")
+    # Ledande armen ut mot färdriktningen, den inre (släpande) handen ner mot asfalten.
+    p["arm" + lead] = 0.15 + 0.03 * math.sin(w)
+    p["arm" + lead + "_fwd"] = -0.55
+    p["arm" + trail] = -0.95
+    p["arm" + trail + "_fwd"] = -0.15
+    return p
+
+
+def grab(t):
+    """360 grab: knäna uppdragna mot bröstet, höger hand greppar höger skridsko, vänster arm ute."""
+    w = math.tau * t
+    return _base(
+        hips=(0.0, -0.02, -0.08), lean=0.5, look=0.35, side=-0.05,
+        footL=(-0.1, 0.06, 0.27 + 0.01 * math.sin(w)), footR=(0.1, 0.1, 0.31), yawL=-0.1, yawR=0.1,
+        pitchL=0.1, pitchR=0.15,
+        armL=0.55 + 0.05 * math.sin(w), armL_fwd=-0.1, armR=-1.05, armR_fwd=-0.55, elbow=-0.15)
+
+
+def manual(t):
+    """Manual: tyngden bakåt (spelet lyfter framhjulen), armarna ute och små balansrörelser."""
+    w = math.tau * t
+    sway = math.sin(w)
+    return _base(
+        hips=(0.015 * sway, -0.1, -0.12), lean=0.02, look=-0.1, side=0.03 * sway,
+        hips_roll=0.02 * sway,
+        footL=(-0.11, 0.11, 0.02), footR=(0.11, 0.09, 0.02), yawL=-0.05, yawR=0.05,
+        armL=0.35 + 0.1 * sway, armR=0.35 - 0.1 * sway, armL_fwd=-0.35, armR_fwd=-0.35, elbow=-0.3)
+
+
 def _loop_keys(fn, step=2):
     return [(f, fn((f % SKATE_LOOP) / SKATE_LOOP)) for f in range(0, SKATE_LOOP + 1, step)]
 
@@ -192,6 +244,10 @@ SKATE_SECONDARY = {
     "skate_carve_right": dict(wind=1.1, side=-1.0, cycles=2),
     "skate_brake": dict(wind=0.6, side=0.0, cycles=2, forward=0.3),
     "skate_tuck": dict(wind=1.4, side=0.0, cycles=2),
+    "skate_slide_left": dict(wind=0.9, side=1.0, cycles=2),
+    "skate_slide_right": dict(wind=0.9, side=-1.0, cycles=2),
+    "skate_grab": dict(wind=1.2, side=0.0, cycles=2),
+    "skate_manual": dict(wind=1.0, side=0.0, cycles=2),
 }
 
 
@@ -228,6 +284,10 @@ def build_skate_animations():
         "skate_carve_right": make_skate_action("skate_carve_right", _loop_keys(lambda t: carve(t, 1.0))),
         "skate_brake": make_skate_action("skate_brake", _loop_keys(brake, 4)),
         "skate_tuck": make_skate_action("skate_tuck", _loop_keys(tuck, 4)),
+        "skate_slide_left": make_skate_action("skate_slide_left", _loop_keys(lambda t: slide(t, -1.0), 4)),
+        "skate_slide_right": make_skate_action("skate_slide_right", _loop_keys(lambda t: slide(t, 1.0), 4)),
+        "skate_grab": make_skate_action("skate_grab", _loop_keys(grab, 4)),
+        "skate_manual": make_skate_action("skate_manual", _loop_keys(manual, 4)),
     }
     for name, act in out.items():
         add_secondary(act, SKATE_SECONDARY[name], True)

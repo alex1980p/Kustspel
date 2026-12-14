@@ -84,7 +84,11 @@ func _input(event: InputEvent) -> void:
 					trick_name = "kickflip"
 				elif slant < -0.45:
 					trick_name = "shoveit"
-				_player.do_trick(trick_name)
+				var tricks: Node = _player.get("alpine_tricks")
+				if tricks:
+					tricks.request_jump()      # alpvägen: svep upp = hopp
+				else:
+					_player.do_trick(trick_name)
 			else:
 				_brake = true
 		if not _gesture_done:

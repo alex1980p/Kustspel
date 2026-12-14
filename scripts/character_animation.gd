@@ -15,6 +15,8 @@ extends "res://scripts/toon_model.gd"
 ##            in 1: skate_stride (benen skjuter växelvis ifrån)
 ## push() ger ett par skär i stället för skateboardsparken; vid låg fart skär åkaren av sig själv.
 ## Broms och tuck använder skate_brake / skate_tuck. Tricks, grinds och vurpor är gemensamma.
+## Alpvägens tricks (alpine_tricks.gd) byter läge med set_skate_move(): slide_left/right
+## (powerslide), grab (360 grab) och manual; "" = tillbaka till åkningen.
 
 @export var cruise_animation := "cruise"
 @export var push_animation := "push"
@@ -37,7 +39,10 @@ const SHOTS := ["push", "ollie", "kickflip", "shoveit"]
 const SKATE_ANIMS := {"cruise": "skate_glide", "lean_left": "skate_carve_left",
 		"lean_right": "skate_carve_right", "brake": "skate_brake", "tuck": "skate_tuck"}
 const SKATE_LOOPS := ["skate_glide", "skate_carve_left", "skate_carve_right", "skate_stride",
-		"skate_brake", "skate_tuck"]
+		"skate_brake", "skate_tuck", "skate_slide_left", "skate_slide_right", "skate_grab", "skate_manual"]
+## Alpvägens trick-lägen (läge -> animation), bara med rullskridskor.
+const SKATE_MOVES := {"slide_left": "skate_slide_left", "slide_right": "skate_slide_right",
+		"grab": "skate_grab", "manual": "skate_manual"}
 
 var _anim: AnimationPlayer
 var _tree: AnimationTree
@@ -94,7 +99,8 @@ func _ready() -> void:
 			_anim.get_animation(n).loop_mode = Animation.LOOP_NONE   # blir sittande på slutet
 	if _skates:
 		for n in SKATE_LOOPS:
-			_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+			if _anim.has_animation(n):
+				_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	_anim.stop()
 	_build_tree()
 	if start_with_push and _anim.has_animation(push_animation):
@@ -105,7 +111,9 @@ func _ready() -> void:
 
 func _anim_node(anim_name: String) -> AnimationNodeAnimation:
 	var a := AnimationNodeAnimation.new()
-	a.animation = SKATE_ANIMS.get(anim_name, anim_name) if _skates else anim_name
+	if _skates:
+		anim_name = SKATE_ANIMS.get(anim_name, SKATE_MOVES.get(anim_name, anim_name))
+	a.animation = anim_name
 	return a
 
 
@@ -136,12 +144,17 @@ func _build_tree() -> void:
 	# Lägen som loopar.
 	_state_node = AnimationNodeTransition.new()
 	_state_node.xfade_time = blend_time
-	for n in LOOP_STATES:
+	var states: Array = LOOP_STATES.duplicate()
+	if _skates:
+		for m in SKATE_MOVES:
+			if _anim.has_animation(SKATE_MOVES[m]):
+				states.append(m)
+	for n in states:
 		_state_node.add_input(n)
 	bt.add_node("state", _state_node, Vector2(400, 0))
 	bt.connect_node("state", 0, "ride_speed")
-	for i in range(1, LOOP_STATES.size()):
-		var nm: String = LOOP_STATES[i]
+	for i in range(1, states.size()):
+		var nm: String = states[i]
 		bt.add_node(nm, _anim_node(nm), Vector2(200, 120 * i))
 		bt.connect_node("state", i, nm)
 	# Engångsrörelser ovanpå (spark, tricks).
@@ -245,6 +258,17 @@ func set_steer(amount: float) -> void:
 	if _fallen:
 		return
 	_steer_target = clampf(amount, -1.0, 1.0)
+
+
+## Alpvägens tricks: "slide_left"/"slide_right", "grab", "manual" eller "" (vanlig åkning).
+func set_skate_move(move: String) -> void:
+	if not _skates or _fallen or not _tree:
+		return
+	if move == "":
+		if SKATE_MOVES.has(_state):
+			_set_state("ride", 0.25)
+	elif SKATE_MOVES.has(move) and _anim.has_animation(SKATE_MOVES[move]):
+		_set_state(move, 0.12 if move == "grab" else 0.2)
 
 
 ## Fotbroms: bakre foten släpar i asfalten. Släpps -> tillbaka till åkningen.
@@ -351,4 +375,6 @@ func current_animation() -> String:
 		if _state == "ride":
 			return "skate_stride" if _effort > 0.5 else "skate_glide"
 		return SKATE_ANIMS[_state]
+	if _skates and SKATE_MOVES.has(_state):
+		return SKATE_MOVES[_state]
 	return cruise_animation if _state == "ride" else _state
