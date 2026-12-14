@@ -15,6 +15,7 @@ uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 uniform bool use_vertex_color = false;  // hörnfärger / MultiMesh-färger (kustbyn) multipliceras in
 // Målade texturer bakade i Blender (puts, tegel, plåt): multipliceras med albedo.
+uniform float inflate = 0.0;            // trycker ut ytan längs normalen (meter)
 uniform bool use_albedo_texture = false;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float texture_strength : hint_range(0.0, 1.5) = 1.0;
@@ -36,6 +37,7 @@ varying float model_y;
 varying vec2 tex_offset;
 
 void vertex() {
+	VERTEX += NORMAL * inflate;   // "pösiga" plagg (alpbanans vindjacka); 0 för allt annat
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	model_y = VERTEX.y;
 	// Varje hus får sin egen förskjutning av texturen, så grannar inte ser likadana ut.

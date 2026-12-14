@@ -1,6 +1,6 @@
 extends RefCounted
-## Vägens mittlinje: en brant nedförsbacke med mjuka S-kurvor som planar ut genom byn och
-## rätas ut mot bryggan (se course.gd).
+## Vägens mittlinje: en brant nedförsbacke med mjuka S-kurvor som planar ut mot slutet och
+## rätas ut mot bryggan/målet (banans värden i course.gd).
 ## s = sträcka längs vägen (meter). Allt räknas i 64-bitars flyttal och görs om till
 ## Vector3 relativt ett origo, så precisionen håller även efter många kilometer.
 
@@ -34,18 +34,23 @@ static func _g_prime(s: float) -> float:
 
 
 ## Kurshållning: summan av tre långsamma vågor ger organiska S-kurvor (radie >= ~40 m).
+## Vågorna (amplitud, våglängd, fas) är banans egna (course.gd: HEADING_WAVES).
 ## Riktning framåt = (sin θ, 0, -cos θ); θ > 0 svänger åt höger.
 static func heading(s: float) -> float:
 	var g := _g(s)
-	return 0.38 * sin(TAU * g / 240.0) + 0.22 * sin(TAU * g / 150.0 + 1.3) + 0.10 * sin(TAU * g / 90.0 + 0.4)
+	var th := 0.0
+	for w in COURSE.HEADING_WAVES:
+		th += w[0] * sin(TAU * g / w[1] + w[2])
+	return th
 
 
 ## Kurvatur dθ/ds (positiv = högersväng).
 static func curvature(s: float) -> float:
 	var g := _g(s)
-	return (0.38 * TAU / 240.0 * cos(TAU * g / 240.0) \
-		+ 0.22 * TAU / 150.0 * cos(TAU * g / 150.0 + 1.3) \
-		+ 0.10 * TAU / 90.0 * cos(TAU * g / 90.0 + 0.4)) * _g_prime(s)
+	var k := 0.0
+	for w in COURSE.HEADING_WAVES:
+		k += w[0] * TAU / w[1] * cos(TAU * g / w[1] + w[2])
+	return k * _g_prime(s)
 
 
 func _ensure(s: float) -> void:

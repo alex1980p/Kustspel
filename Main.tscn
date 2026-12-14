@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://scripts/hazards.gd" id="14_haz"]
 [ext_resource type="Script" path="res://scripts/collectibles.gd" id="15_col"]
 [ext_resource type="PackedScene" path="res://scenes/HorizonBackdrop.tscn" id="16_horizon"]
+[ext_resource type="Script" path="res://scripts/coast_level.gd" id="17_level"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSky_kust"]
 sky_top_color = Color(0.17, 0.43, 0.82, 1)
@@ -294,6 +295,7 @@ shadow_color = Color(0, 0, 0, 0.22)
 shadow_offset = Vector2(0, 2)
 
 [node name="Main" type="Node3D" unique_id=583470518]
+script = ExtResource("17_level")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=182958786]
 environment = SubResource("Environment_c2ibq")

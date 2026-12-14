@@ -13,6 +13,11 @@ uniform float half_width = 2.5;
 uniform float center_line : hint_range(0.0, 1.0) = 0.0;  // ingen mittlinje på en smal byväg
 uniform float dash_length = 6.0;
 uniform float edge_shade = 0.12;                           // lite mörkare/slitet längs kanterna
+// Alpvägen: gul mittlinje och heldragna vita kantlinjer (av som standard: kustvägen har inga).
+uniform vec3 center_color : source_color = vec3(0.98, 0.95, 0.86);
+uniform float edge_lines : hint_range(0.0, 1.0) = 0.0;
+uniform float edge_line_inset = 0.22;                      // kantlinjens avstånd från vägkanten (m)
+uniform float edge_line_width = 0.13;
 // Målad vägtextur bakad i Blender: 5 m bred (hela vägen) x 10 m lång, sömlös längs vägen.
 uniform sampler2D road_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D road_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -47,7 +52,12 @@ void fragment() {
 
 	float wobble = (toon_noise(vec2(s * 0.8, 3.0)) - 0.5) * 0.03;
 	float center = smoothstep(0.1, 0.07, ax + wobble) * step(fract(s / dash_length), 0.5) * center_line;
-	col = mix(col, line_color, center * 0.92);
+	col = mix(col, center_color, center * 0.92);
+	float edge_c = half_width - edge_line_inset - edge_line_width * 0.5;
+	float edge = smoothstep(edge_line_width * 0.5 + 0.02, edge_line_width * 0.5 - 0.01, abs(ax - edge_c) + wobble * 0.5);
+	// Lite sliten färg: målningen bleknar fläckvis, som på en gammal bergsväg.
+	edge *= edge_lines * (0.75 + 0.25 * toon_noise(vec2(s * 0.35, lat)));
+	col = mix(col, line_color, edge * 0.9);
 
 	ALBEDO = col;
 	ROUGHNESS = texture(road_roughness, tuv).r;

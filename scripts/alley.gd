@@ -26,11 +26,18 @@ const KICK_TOP := 62.0
 const KICK_END := 74.0
 const KICK_H := 0.9
 
+const COURSE := preload("res://scripts/course.gd")
+
 static var _plan: Dictionary = {}     # index -> true
+static var _plan_level := ""          # banan planen gäller (alpvägen har inga gränder)
 
 
 static func _ensure() -> void:
-	if not _plan.is_empty():
+	if _plan_level == COURSE.LEVEL:
+		return
+	_plan_level = COURSE.LEVEL
+	_plan.clear()
+	if not COURSE.ALLEYS:
 		return
 	# Var 4:e eller 5:e vägbit (varje gränd tar två).
 	var idx := FIRST_CHUNK

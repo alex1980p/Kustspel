@@ -427,7 +427,9 @@ func _free_crash_ground() -> void:
 
 ## Brädan blir ett eget fysikobjekt med låg friktion som studsar och snurrar iväg.
 func _detach_board(vel: Vector3, right: Vector3, side: float) -> void:
-	var skate := _board.get_child(0) as Node3D if _board.get_child_count() > 0 else null
+	# Själva brädan (alpvägen har ingen: där åker man rullskridskor, och Flow-ljuset som
+	# också sitter på Board får inte flyga iväg som en lös bräda).
+	var skate := _board.get_node_or_null("Skateboard") as Node3D
 	if skate == null:
 		return
 	var rb := RigidBody3D.new()

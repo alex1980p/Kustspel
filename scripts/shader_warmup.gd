@@ -17,6 +17,7 @@ const VILLAGE := preload("res://scripts/village_library.gd")
 const GRASS := preload("res://scripts/grass_library.gd")
 const CHUNK_SCENE := preload("res://scenes/RoadChunk.tscn")
 const RC := preload("res://scripts/road_chunk.gd")
+const COURSE := preload("res://scripts/course.gd")
 const PREVIEW_CHUNKS := [7, 11, 12, 16, 17, 20, 21, 26]   ## gränder, byn, hamnen, bryggan
 const BUILD_BUDGET_USEC := 6000                            ## byggtid per bildruta på startskärmen
 ## Billboards utan "keep scale" ritas i full storlek hur små vi än gör dem: de läggs så här långt
@@ -163,7 +164,8 @@ func _process(_delta: float) -> void:
 		if road:
 			for c in road.find_children("Chunk*", "", true, false):
 				_harvest(c)
-			_preview = PREVIEW_CHUNKS.duplicate()
+			# Kustvägens specialbitar (gränder, by, brygga); alpvägens bitar ser likadana ut hela vägen.
+			_preview = PREVIEW_CHUNKS.duplicate() if COURSE.LEVEL == "coast" else []
 		_done_frames = -2
 		return
 	if _done_frames == -2:

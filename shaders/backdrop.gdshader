@@ -18,6 +18,8 @@ uniform float opacity : hint_range(0.0, 1.0) = 1.0;
 uniform float side_fade = 0.0;
 uniform float side_slope = 0.0;
 uniform float side_haze = 0.0;
+// Spegelvänd bilden (samma berg en gång till i en bergskedja utan att det syns).
+uniform bool flip_h = false;
 
 void vertex() {
 	// Y-billboard: behåll objektets uppåtriktning och skala, vänd framsidan mot kameran.
@@ -31,7 +33,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(tex, UV);
+	vec2 uv = flip_h ? vec2(1.0 - UV.x, UV.y) : UV;
+	vec4 c = texture(tex, uv);
 	float low = 1.0 - smoothstep(0.0, haze_height, 1.0 - UV.y);   // 1 vid foten, 0 högre upp
 	float edge = UV.x;    // bara vänster kant: den högra är formad i själva bilden
 	float h = clamp(haze + haze_bottom * low + side_haze * (1.0 - smoothstep(0.0, 0.25, edge)), 0.0, 1.0);

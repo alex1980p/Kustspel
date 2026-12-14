@@ -1,0 +1,169 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/alpine_backdrop.gd" id="1_ctrl"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="2_shader"]
+[ext_resource type="Texture2D" path="res://assets/alpine/alpine_mountain.png" id="3_mtn"]
+[ext_resource type="Texture2D" path="res://assets/environment/cloud_1.png" id="4_cloud1"]
+[ext_resource type="Texture2D" path="res://assets/environment/cloud_2.png" id="4_cloud2"]
+[ext_resource type="Texture2D" path="res://assets/environment/cloud_3.png" id="4_cloud3"]
+[ext_resource type="Texture2D" path="res://assets/alpine/valley_floor.jpg" id="5_valley"]
+[ext_resource type="Texture2D" path="res://assets/alpine/cliff_side.png" id="6_cliff"]
+[ext_resource type="Texture2D" path="res://assets/alpine/hill_side.png" id="6_hill"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_valley"]
+shading_mode = 0
+albedo_texture = ExtResource("5_valley")
+texture_filter = 5
+disable_receive_shadows = true
+
+[sub_resource type="QuadMesh" id="Quad_valley"]
+size = Vector2(4000, 3000)
+
+[sub_resource type="ShaderMaterial" id="Mat_mtn"]
+render_priority = -1
+shader = ExtResource("2_shader")
+shader_parameter/tex = ExtResource("3_mtn")
+shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
+shader_parameter/haze = 0.07
+shader_parameter/haze_bottom = 0.28
+shader_parameter/haze_height = 0.42
+shader_parameter/bottom_fade = 0.38
+shader_parameter/energy = 1.0
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="Quad_mtn"]
+size = Vector2(1450.0, 1884.7)
+center_offset = Vector3(0, 942.3, 0)
+
+[sub_resource type="ShaderMaterial" id="Mat_mtn_side"]
+render_priority = -2
+shader = ExtResource("2_shader")
+shader_parameter/tex = ExtResource("3_mtn")
+shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
+shader_parameter/haze = 0.38
+shader_parameter/haze_bottom = 0.5
+shader_parameter/haze_height = 0.5
+shader_parameter/bottom_fade = 0.45
+shader_parameter/energy = 1.0
+shader_parameter/opacity = 1.0
+shader_parameter/flip_h = true
+
+[sub_resource type="ShaderMaterial" id="Mat_cloud1"]
+render_priority = -2
+shader = ExtResource("2_shader")
+shader_parameter/tex = ExtResource("4_cloud1")
+shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
+shader_parameter/haze = 0.04
+shader_parameter/haze_bottom = 0.2
+shader_parameter/haze_height = 0.45
+shader_parameter/bottom_fade = 0.0
+shader_parameter/energy = 1.0
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="Quad_cloud1"]
+size = Vector2(1.000, 0.560)
+
+[sub_resource type="ShaderMaterial" id="Mat_cloud2"]
+render_priority = -2
+shader = ExtResource("2_shader")
+shader_parameter/tex = ExtResource("4_cloud2")
+shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
+shader_parameter/haze = 0.04
+shader_parameter/haze_bottom = 0.2
+shader_parameter/haze_height = 0.45
+shader_parameter/bottom_fade = 0.0
+shader_parameter/energy = 1.0
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="Quad_cloud2"]
+size = Vector2(1.000, 0.734)
+
+[sub_resource type="ShaderMaterial" id="Mat_cloud3"]
+render_priority = -2
+shader = ExtResource("2_shader")
+shader_parameter/tex = ExtResource("4_cloud3")
+shader_parameter/haze_color = Color(0.72, 0.83, 0.94, 1)
+shader_parameter/haze = 0.04
+shader_parameter/haze_bottom = 0.2
+shader_parameter/haze_height = 0.45
+shader_parameter/bottom_fade = 0.0
+shader_parameter/energy = 1.0
+shader_parameter/opacity = 1.0
+
+[sub_resource type="QuadMesh" id="Quad_cloud3"]
+size = Vector2(1.000, 0.401)
+
+[node name="AlpineBackdrop" type="Node3D"]
+script = ExtResource("1_ctrl")
+cliff_texture = ExtResource("6_cliff")
+hill_texture = ExtResource("6_hill")
+
+[node name="Valley" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Quad_valley")
+material_override = SubResource("Mat_valley")
+
+[node name="Wings" type="Node3D" parent="."]
+
+[node name="Far" type="Node3D" parent="."]
+
+[node name="Mountain" type="MeshInstance3D" parent="Far"]
+cast_shadow = 0
+mesh = SubResource("Quad_mtn")
+material_override = SubResource("Mat_mtn")
+
+[node name="MountainL" type="MeshInstance3D" parent="Far"]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -1500, -120, -900)
+cast_shadow = 0
+mesh = SubResource("Quad_mtn")
+material_override = SubResource("Mat_mtn_side")
+
+[node name="MountainR" type="MeshInstance3D" parent="Far"]
+transform = Transform3D(0.72, 0, 0, 0, 0.72, 0, 0, 0, 0.72, 1650, -160, -700)
+cast_shadow = 0
+mesh = SubResource("Quad_mtn")
+material_override = SubResource("Mat_mtn_side")
+
+[node name="Clouds" type="Node3D" parent="Far"]
+
+[node name="Cloud1" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(900, 0, 0, 0, 900, 0, 0, 0, 900, -1500, 1450, -300)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud2")
+material_override = SubResource("Mat_cloud2")
+
+[node name="Cloud2" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(760, 0, 0, 0, 760, 0, 0, 0, 760, 500, 1700, -600)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud1")
+material_override = SubResource("Mat_cloud1")
+
+[node name="Cloud3" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(1100, 0, 0, 0, 1100, 0, 0, 0, 1100, 1900, 1250, -200)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud3")
+material_override = SubResource("Mat_cloud3")
+
+[node name="Cloud4" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(700, 0, 0, 0, 700, 0, 0, 0, 700, -2500, 1150, -100)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud1")
+material_override = SubResource("Mat_cloud1")
+
+[node name="Cloud5" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(1300, 0, 0, 0, 1300, 0, 0, 0, 1300, -300, 2100, -900)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud3")
+material_override = SubResource("Mat_cloud3")
+
+[node name="Cloud6" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(1000, 0, 0, 0, 1000, 0, 0, 0, 1000, 2800, 1900, -500)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud2")
+material_override = SubResource("Mat_cloud2")
+
+[node name="Cloud7" type="MeshInstance3D" parent="Far/Clouds"]
+transform = Transform3D(800, 0, 0, 0, 800, 0, 0, 0, 800, 1300, 2350, -400)
+cast_shadow = 0
+mesh = SubResource("Quad_cloud1")
+material_override = SubResource("Mat_cloud1")

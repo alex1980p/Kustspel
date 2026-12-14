@@ -52,6 +52,11 @@ func _ready() -> void:
 		_ragdoll = preload("res://scripts/ragdoll.gd").new()
 		_ragdoll.name = "Ragdoll"
 		skels[0].add_child(_ragdoll)
+		# Alpvägen: rullskridskor på fötterna i stället för skateboarden (som scenen inte har).
+		if outfit == "alpine":
+			var skates := preload("res://scripts/roller_skates.gd").new()
+			skates.name = "RollerSkates"
+			skels[0].add_child(skates)
 	for n in [cruise_animation, "lean_left", "lean_right"]:
 		if _anim.has_animation(n):
 			_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR

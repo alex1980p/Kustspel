@@ -1,0 +1,218 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/alpine_level.gd" id="a1_level"]
+[ext_resource type="Script" path="res://scripts/alpine_road.gd" id="a2_road"]
+[ext_resource type="PackedScene" path="res://scenes/AlpineBackdrop.tscn" id="a3_backdrop"]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="3_trn2v"]
+[ext_resource type="Script" path="res://scripts/follow_camera.gd" id="4_03owx"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="5_wkp8b"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="6_20pc6"]
+[ext_resource type="PackedScene" path="res://models/character.glb" id="8_5vvyt"]
+[ext_resource type="Script" path="res://scripts/character_animation.gd" id="9_c6i3y"]
+[ext_resource type="Script" path="res://scripts/audio.gd" id="10_audio"]
+[ext_resource type="Script" path="res://scripts/game.gd" id="11_game"]
+[ext_resource type="Script" path="res://scripts/player_sounds.gd" id="13_psnd"]
+[ext_resource type="Script" path="res://scripts/hazards.gd" id="14_haz"]
+[ext_resource type="Script" path="res://scripts/collectibles.gd" id="15_col"]
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSky_kust"]
+sky_top_color = Color(0.1, 0.33, 0.78, 1)
+sky_horizon_color = Color(0.64, 0.8, 0.94, 1)
+sky_curve = 0.13
+sky_energy_multiplier = 1.0
+ground_bottom_color = Color(0.4, 0.58, 0.74, 1)
+ground_horizon_color = Color(0.64, 0.8, 0.94, 1)
+ground_curve = 0.04
+sun_angle_max = 24.0
+sun_curve = 0.12
+
+[sub_resource type="Sky" id="Sky_5vvyt"]
+sky_material = SubResource("ProceduralSky_kust")
+radiance_size = 2
+
+[sub_resource type="Environment" id="Environment_c2ibq"]
+background_mode = 2
+sky = SubResource("Sky_5vvyt")
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.9, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.62
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.0
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.8
+ssao_power = 1.4
+ssao_detail = 0.6
+ssao_horizon = 0.08
+ssao_sharpness = 0.9
+ssao_light_affect = 0.35
+ssil_enabled = true
+ssil_radius = 3.0
+ssil_intensity = 1.4
+ssil_sharpness = 0.9
+ssil_normal_rejection = 1.0
+glow_enabled = true
+glow_levels/1 = 0.0
+glow_levels/2 = 0.6
+glow_levels/3 = 1.0
+glow_levels/4 = 0.8
+glow_levels/5 = 0.6
+glow_intensity = 0.4
+glow_strength = 1.0
+glow_bloom = 0.0
+glow_blend_mode = 2
+glow_hdr_threshold = 0.95
+glow_hdr_scale = 2.0
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.7, 0.82, 0.95, 1)
+fog_sun_scatter = 0.1
+fog_density = 0.85
+fog_depth_begin = 140.0
+fog_depth_end = 2600.0
+fog_depth_curve = 1.15
+fog_aerial_perspective = 0.35
+fog_sky_affect = 0.25
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.22
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_sc1dx"]
+radius = 0.3
+height = 1.75
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_40n85"]
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+bg_color = Color(0.08, 0.16, 0.28, 0.35)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+
+[sub_resource type="SystemFont" id="SystemFont_gb15f"]
+font_names = PackedStringArray("Avenir Next", "SF Pro Rounded", "Nunito", "Roboto", "Helvetica Neue", "sans-serif")
+font_weight = 600
+
+[sub_resource type="LabelSettings" id="LabelSettings_sph85"]
+font = SubResource("SystemFont_gb15f")
+font_size = 32
+shadow_size = 3
+shadow_color = Color(0, 0, 0, 0.22)
+shadow_offset = Vector2(0, 2)
+
+[node name="AlpineLevel" type="Node3D"]
+script = ExtResource("a1_level")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_c2ibq")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.76604444, -0.43010888, 0.4776843, 0, 0.74314475, 0.6691306, -0.64278764, 0.51258373, -0.56928194, 0, 0, 0)
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 1.65
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_blur = 0.35
+directional_shadow_split_1 = 0.08
+directional_shadow_split_3 = 0.45
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 80.0
+
+[node name="Road" type="Node3D" parent="."]
+script = ExtResource("a2_road")
+player_path = NodePath("../Player")
+camera_path = NodePath("../FollowCamera")
+
+[node name="AlpineBackdrop" parent="." instance=ExtResource("a3_backdrop")]
+camera_path = NodePath("../FollowCamera")
+road_path = NodePath("../Road")
+
+[node name="Hazards" type="Node3D" parent="."]
+script = ExtResource("14_haz")
+road_path = NodePath("../Road")
+player_path = NodePath("../Player")
+game_path = NodePath("../Game")
+
+[node name="Collectibles" type="Node3D" parent="."]
+script = ExtResource("15_col")
+road_path = NodePath("../Road")
+player_path = NodePath("../Player")
+game_path = NodePath("../Game")
+hazards_path = NodePath("../Hazards")
+hud_path = NodePath("../HUD")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -2)
+script = ExtResource("3_trn2v")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_sc1dx")
+
+[node name="Visual" type="Node3D" parent="Player"]
+
+[node name="Board" type="Node3D" parent="Player/Visual"]
+
+[node name="Rider" type="Node3D" parent="Player/Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+
+[node name="Character" parent="Player/Visual/Rider" instance=ExtResource("8_5vvyt")]
+script = ExtResource("9_c6i3y")
+outfit = "alpine"
+
+[node name="FollowCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 3.1, 4)
+current = true
+fov = 62.0
+far = 45000.0
+script = ExtResource("4_03owx")
+target_path = NodePath("../Player")
+road_path = NodePath("../Road")
+
+[node name="TouchControls" type="Node" parent="."]
+script = ExtResource("5_wkp8b")
+player_path = NodePath("../Player")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_20pc6")
+player_path = NodePath("../Player")
+
+[node name="Margin" type="MarginContainer" parent="HUD"]
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+
+[node name="Pill" type="PanelContainer" parent="HUD/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_40n85")
+
+[node name="DistanceLabel" type="Label" parent="HUD/Margin/Pill"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "0 m"
+label_settings = SubResource("LabelSettings_sph85")
+horizontal_alignment = 1
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("10_audio")
+player_path = NodePath("../Player")
+
+[node name="Game" type="CanvasLayer" parent="."]
+layer = 10
+script = ExtResource("11_game")
+player_path = NodePath("../Player")
+camera_path = NodePath("../FollowCamera")
+hud_path = NodePath("../HUD")
+audio_path = NodePath("../Audio")
+
+[node name="Sounds" type="Node" parent="Player"]
+script = ExtResource("13_psnd")

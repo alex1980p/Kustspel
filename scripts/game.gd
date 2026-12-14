@@ -36,6 +36,7 @@ const WARM_TIP := Color(1.0, 0.86, 0.62)
 const HAZE := Color(1.0, 0.93, 0.80)          # varmt gyllene dis för toningarna
 
 const Course := preload("res://scripts/course.gd")
+const LEVELS := preload("res://scripts/levels.gd")
 const HUD := preload("res://scripts/hud.gd")
 const COMBO_WINDOW := 2.4
 const TRICK_POINTS := {"Ollie": 100, "Kickflip": 300, "Pop shove-it": 250}
@@ -69,8 +70,10 @@ var _start_button: Button
 var _warmup: Node              # shader-uppvärmningen (webben) – startknappen väntar in den
 ## Shaders som väl kompilerats ligger kvar tills appen stängs. Vid omstart laddas scenen om
 ## men uppvärmningen behövs inte igen (dess rutnät syntes annars mitt i bilden under åket).
-static var _warmed_up := false
+static var _warmed_up := {}     # bana -> true (en uppvärmning per bana och sidladdning)
 var _again_button: Button
+var _level_box: HBoxContainer   # banvalet på startskärmen
+var _switching_level := false
 var _font: SystemFont
 var _t := 0.0
 var _trick_label: Label
@@ -122,8 +125,8 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	_player = get_node(player_path)
 	_camera = get_node(camera_path)
-	if PLATFORM.is_compat() and not _warmed_up:
-		_warmed_up = true
+	if PLATFORM.is_compat() and not _warmed_up.has(Course.LEVEL):
+		_warmed_up[Course.LEVEL] = true
 		_start_warmup.call_deferred()
 	_hud = get_node(hud_path)
 	_hud_ui = _hud.get_child(0)
@@ -179,6 +182,11 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == State.MENU and _menu.visible and _menu.modulate.a > 0.5:
+		# Tryck på banvalet startar inte åket (knapparna byter bana).
+		if event is InputEventScreenTouch and _level_box and _level_box.get_global_rect().grow(12.0).has_point(event.position):
+			return
+		if _switching_level:
+			return
 		# Var som helst på skärmen, mellanslag eller Enter startar.
 		if (event is InputEventScreenTouch and not event.pressed) or event.is_action_pressed("ui_accept") \
 				or event.is_action_pressed("push"):
@@ -454,17 +462,20 @@ func _build_ui() -> void:
 	t.label_settings.shadow_color = Color(0.25, 0.20, 0.35, 0.28)
 	t.label_settings.shadow_offset = Vector2(0, 4)
 	menu_box.add_child(t)
-	var sub := _label("en solig kustväg, så långt du orkar", 24, Color(CREAM, 0.92))
+	var sub := _label(LEVELS.info(Course.LEVEL)["sub"], 24, Color(CREAM, 0.92))
 	sub.label_settings.shadow_size = 6
 	sub.label_settings.shadow_color = Color(0.25, 0.20, 0.35, 0.25)
 	menu_box.add_child(sub)
-	menu_box.add_child(_spacer(56))
+	menu_box.add_child(_spacer(26))
+	_level_box = _build_level_picker()
+	menu_box.add_child(_level_box)
+	menu_box.add_child(_spacer(26))
 	_start_button = _pill_button("Tryck för att åka")
 	_start_button.pressed.connect(start)
 	menu_box.add_child(_start_button)
 	var hint_text := "↑ sparka   ↓ broms   ← → sväng   Shift tuck\nmellanslag ollie   E kickflip   Q shove-it\nGrind: hoppa upp på kanten i hög fart – Q boardslide, E feeble, ← → balans"
 	if PLATFORM.is_mobile():
-		hint_text = "Höger tumme: pilarna svänger, Sparka och Broms\nVänster tumme: Ollie, Kickflip, Shove-it och Huka (mer fart)\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, pilarna håller balansen"
+		hint_text = "Dra med fingret för att svänga, tryck för att sparka, svep ner för att bromsa\nVänster tumme: Ollie, Kickflip, Shove-it och Huka (mer fart)\nGrind: hoppa upp på en kant i hög fart –\nKickflip/Shove-it byter grind, dra med fingret för balansen"
 	var hint := _label(hint_text, 18, Color(CREAM, 0.9))
 	hint.label_settings.shadow_size = 5
 	hint.label_settings.shadow_color = Color(0.15, 0.12, 0.25, 0.45)
@@ -641,6 +652,55 @@ func _pill_button(text: String) -> Button:
 	return b
 
 
+## Banvalet: en knapp per bana, den som visas nu är markerad. Byter man bana laddas dess
+## scen (med startskärmen kvar), så att man ser den nya banan bakom menyn.
+func _build_level_picker() -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for l: Dictionary in LEVELS.LIST:
+		var b := Button.new()
+		b.text = l["name"]
+		b.custom_minimum_size = Vector2(190, 52)
+		b.add_theme_font_override("font", _font)
+		b.add_theme_font_size_override("font_size", 22)
+		var current: bool = l["id"] == Course.LEVEL
+		var fg := INK if current else CREAM
+		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(st, fg)
+		var bg := _pill(Color(CREAM, 0.9) if current else Color(0.08, 0.16, 0.28, 0.38))
+		bg.set_corner_radius_all(26)
+		bg.content_margin_left = 22
+		bg.content_margin_right = 22
+		bg.content_margin_top = 6
+		bg.content_margin_bottom = 8
+		if not current:
+			bg.border_color = Color(CREAM, 0.7)
+			bg.set_border_width_all(2)
+		var hover := bg.duplicate() as StyleBoxFlat
+		hover.bg_color = Color(CREAM, 0.95) if current else Color(0.08, 0.16, 0.28, 0.55)
+		b.add_theme_stylebox_override("normal", bg)
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", hover)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.focus_mode = Control.FOCUS_NONE
+		if not current:
+			b.pressed.connect(_switch_level.bind(l["scene"]))
+		box.add_child(b)
+	return box
+
+
+func _switch_level(scene_path: String) -> void:
+	if _switching_level or state != State.MENU:
+		return
+	_switching_level = true
+	var tw := create_tween()
+	tw.tween_property(_menu, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(_fade, "color:a", 1.0, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): get_tree().change_scene_to_file(scene_path))
+
+
 func _pill(bg: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -658,15 +718,21 @@ func _pill(bg: Color) -> StyleBoxFlat:
 func _load_best() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
-		best = int(cfg.get_value("score", "best", 0))
-		best_total = int(cfg.get_value("score", "best_total", 0))
+		best = int(cfg.get_value(_save_section(), "best", 0))
+		best_total = int(cfg.get_value(_save_section(), "best_total", 0))
 
 
 func _save_best() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("score", "best", best)
-	cfg.set_value("score", "best_total", best_total)
+	cfg.load(SAVE_PATH)       # behåll de andra banornas rekord
+	cfg.set_value(_save_section(), "best", best)
+	cfg.set_value(_save_section(), "best_total", best_total)
 	cfg.save(SAVE_PATH)
+
+
+## Kustvägens rekord ligger kvar under "score" (som förut); övriga banor får en egen sektion.
+func _save_section() -> String:
+	return "score" if Course.LEVEL == "coast" else "score_" + Course.LEVEL
 
 
 static func _thousands(n: int) -> String:
@@ -734,6 +800,11 @@ func finish_line_crossed(over: float) -> void:
 
 ## Spelaren plaskar i vattnet: kombon (med sista tricket) bankas, sedan resultatmenyn.
 func _on_splashed() -> void:
+	finish_run()
+
+
+## Åket är slut efter målet (kusten: plasket i havet, alperna: utrullningen efter målet).
+func finish_run() -> void:
 	if state != State.PLAYING:
 		return
 	if not finished:                  # (kan inte hända på banan, men ändå)
