@@ -1,7 +1,8 @@
 extends SceneTree
 ## Alpbanan: målgång, grind på vägräcket, vurpa mot kanten, omstart, banbyte och
 ## rullskridskornas rörelser (skate: skär, glid, sväng, broms, tuck) och alpvägens tricks
-## (tricks: powerslide med boost, hopp + 360 grab, misslyckad grab, manual med balans).
+## (tricks: powerslide med boost, hopp + 360 grab, misslyckad grab, manual med balans) och
+## hindren (obstacles: grus utan/med manual, smältvatten, genvägsrampen, krock med ko, kohopp).
 const COURSE := preload("res://scripts/course.gd")
 const ALLEY := preload("res://scripts/alley.gd")
 var main: Node
@@ -40,6 +41,7 @@ func _physics_process(d: float) -> bool:
 		"switch": return _switch()
 		"skate": return _skate()
 		"tricks": return _tricks()
+		"obstacles": return _obstacles()
 	return true
 func _finish() -> bool:
 	if step == 0:
@@ -191,6 +193,137 @@ func _tricks() -> bool:
 				Input.action_release("manual")
 				return done()
 	return t > 60.0 and done()
+## Hinder läggs ut exakt framför åkaren (slumpade hinder och kosektioner stängs av).
+var _s0 := 0.0
+var _drift := 0.0
+func _ahead(d: float) -> float:
+	return main.get_node("Road").player_s() + d
+func _obstacles() -> bool:
+	var hz: Node = main.get_node("Hazards")
+	var tr: Node = p.get("alpine_tricks")
+	var cows: Node = hz.get("_cows")
+	var ps: float = main.get_node("Road").player_s()
+	p.touch_steer = 0.0
+	match step:
+		0:
+			check(cows != null, "alpvägen har kor")
+			check(cows.section_s.size() >= 2, "kosektioner utlagda (%s)" % [cows.section_s])
+			hz.set("_next_s", 99999.0)
+			for r in hz.get("_ramps"): r["node"].queue_free()
+			for q in hz.get("_puddles"): q["node"].queue_free()
+			hz.get("_ramps").clear(); hz.get("_puddles").clear()
+			cows.section_s = []
+			p.trick_bailed.connect(func(): _bailed = true)
+			step = 1; _t0 = t
+		1:  # Bygg en kombo, rulla sedan in på grus utan manual.
+			p.forward_speed = maxf(p.forward_speed, 12.0)
+			if t - _t0 > 1.0:
+				game.trick_points("Test", 100, true)
+				_s0 = _ahead(12.0)
+				hz.spawn_patch(_s0, p.lateral, "grus", 2.0, 1.2)
+				_v0 = 0.0; step = 2
+		2:
+			if ps < _s0 - 2.5:
+				p.forward_speed = 12.0
+			elif _v0 == 0.0:
+				_v0 = p.forward_speed
+			if ps > _s0 + 3.0:
+				check(p.forward_speed < _v0 * 0.65, "grus utan manual: farten sjunker (%.1f -> %.1f)" % [_v0, p.forward_speed])
+				check(game.combo_mult == 0, "... och kombon bryts")
+				step = 3; _t0 = t
+		3:  # Samma sak i en manual: glider över.
+			p.forward_speed = maxf(p.forward_speed, 11.0)
+			if t - _t0 > 0.8:
+				game.trick_points("Test", 100, true)
+				Input.action_press("manual")
+				_s0 = _ahead(14.0)
+				hz.spawn_patch(_s0, p.lateral, "grus", 2.0, 1.2)
+				_v0 = 0.0; step = 4
+		4:
+			p.touch_steer = clampf(-tr.balance * 3.0 - tr.balance_vel * 1.2, -1.0, 1.0)
+			if ps < _s0 - 2.5:
+				p.forward_speed = 11.0
+			elif _v0 == 0.0:
+				_v0 = p.forward_speed
+			if ps > _s0 + 3.0:
+				check(tr.state == tr.State.MANUAL, "manualen håller över gruset")
+				check(p.forward_speed > _v0 * 0.9, "manual över grus: ingen inbromsning (%.1f -> %.1f)" % [_v0, p.forward_speed])
+				check(game.combo_names.has("Manual över grus"), "kombon lever med bonus (%s)" % [game.combo_names])
+				Input.action_release("manual")
+				step = 5; _t0 = t
+		5:  # Smältvatten utan manual.
+			p.forward_speed = maxf(p.forward_speed, 11.0)
+			if t - _t0 > 0.6:
+				_s0 = _ahead(12.0)
+				hz.spawn_patch(_s0, p.lateral, "smältvatten", 0.9, 1.4)
+				_v0 = 0.0; step = 6
+		6:
+			if ps < _s0 - 2.0:
+				p.forward_speed = 11.0
+			elif _v0 == 0.0:
+				_v0 = p.forward_speed
+			if ps > _s0 + 2.5:
+				check(p.forward_speed < _v0 * 0.75, "smältvatten bromsar (%.1f -> %.1f)" % [_v0, p.forward_speed])
+				step = 7; _t0 = t
+		7:  # Genvägsrampen: lyfter, ren landning = Genväg.
+			p.forward_speed = maxf(p.forward_speed, 12.0)
+			if t - _t0 > 0.6:
+				_s0 = _ahead(14.0)
+				hz.spawn_ramp(_s0, "kicker", 0.0, 1.0)
+				step = 8; _t0 = t
+		8:
+			var rl: float = hz.get("_ramps")[-1]["lat"]
+			if p.airborne:
+				p.touch_steer = clampf((-0.3 - p.lateral) * 1.5, -1.0, 1.0)
+			else:
+				p.lateral = lerpf(p.lateral, rl, 0.2)
+			if p.airborne and _maxspin == 0.0:
+				_maxspin = 1.0
+				check(tr.get("_shortcut"), "genvägsrampen känns igen")
+			if p.airborne:
+				_drift = maxf(_drift, tr.drift_scale)
+			if _maxspin > 0.0 and not p.airborne:
+				check(_drift > 1.0, "i luften drar svängen mer (%.1f)" % _drift)
+				check(game.combo_names.has("Genväg"), "ren landning = Genväg (%s)" % [game.combo_names])
+				step = 9; _t0 = t
+			if t - _t0 > 6.0:
+				check(false, "lämnade aldrig rampen"); step = 9; _t0 = t
+		9:  # Ko rakt i vägen på marken: snubbla, tappa fart, kombon bryts, ingen vurpa.
+			p.forward_speed = maxf(p.forward_speed, 12.0)
+			if t - _t0 > 1.0:
+				game.trick_points("Test", 100, true)
+				_bailed = false
+				_s0 = _ahead(16.0)
+				cows.spawn_cow(_s0, p.lateral, 1.0, false)
+				_v0 = 0.0; step = 10
+		10:
+			if ps < _s0 - 3.0:
+				p.forward_speed = 12.0
+			elif _v0 == 0.0:
+				_v0 = p.forward_speed
+			if ps > _s0 + 2.0:
+				check(_bailed, "krock med kon")
+				check(p.forward_speed < _v0 * 0.45, "farten försvinner (%.1f -> %.1f)" % [_v0, p.forward_speed])
+				check(game.combo_mult == 0, "kombon bryts")
+				check(not p.is_crashed, "ingen vurpa (designregel)")
+				step = 11; _t0 = t
+		11:  # Hopp med en ko rakt fram: högt hopp över, "Kohopp".
+			p.forward_speed = maxf(p.forward_speed, 12.0)
+			if t - _t0 > 1.2:
+				_bailed = false
+				_s0 = _ahead(16.0)
+				cows.spawn_cow(_s0, p.lateral, 1.0, false)
+				step = 12
+		12:
+			if ps < _s0 - 3.0:
+				p.forward_speed = 12.0
+			if ps > _s0 - 6.5 and not p.airborne and ps < _s0:
+				tr.request_jump()
+			if ps > _s0 + 3.0 and not p.airborne:
+				check(not _bailed, "hoppet går fri från kon")
+				check(game.combo_names.has("Kohopp"), "Kohopp i kombon (%s)" % [game.combo_names])
+				return done()
+	return t > 70.0 and done()
 func _grind() -> bool:
 	if t < 3.0 and fmod(t, 0.5) < d_(): p.push()
 	if step == 0 and t > 3.0:

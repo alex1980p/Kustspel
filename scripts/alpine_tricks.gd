@@ -23,11 +23,25 @@ extends Node
 ##      AIR ── håll grab (tillräckligt högt) ──▶ GRAB ── släpp ──▶ UNWIND ── uppvriden ──▶ AIR (klart)
 ##        landning i AIR: klart trick ger poäng · landning i GRAB/UNWIND: vingel, tappar fart
 ##
+## Hinder (hazards.gd och cows.gd frågar den här noden hur åkaren klarar sig – reglerna
+## finns samlade här, i on_rough_ground(), on_cow_hit(), on_cow_passed() och on_ramp_launch()):
+##   grus / smältvatten   RIDE/POWERSLIDE: tappar fästet, farten sjunker kraftigt, kombon bryts.
+##                        MANUAL: glider rakt över på bakhjulen – ingen inbromsning, kombon lever
+##                        (+ bonus). I luften: rör inte underlaget alls.
+##   träramp              Lyfter åkaren (som kustens ramper) – luft för en 360 grab. Genvägsrampen
+##                        står på kurvans insida: i luften svänger vägen bort under en (mer drift),
+##                        så man måste styra tillbaka. Ren landning = "Genväg!", nära kanten = vingel.
+##   ko                   Krock på marken: åkaren snubblar (ingen vurpa – designregel), tappar det
+##                        mesta av farten och kombon bryts. Hopp över kon eller en powerslide tätt
+##                        förbi ger poäng. Ett hopp med en ko rakt fram blir extra högt.
+##
 ## Bygga vidare: lägg till ett tillstånd i State, en gren i update() och vad det ger i
 ## _award(). Allt som spelaren läser (drift_scale, side_scale, edge_safe, visual_basis()) har
 ## neutrala värden i RIDE, så ett nytt trick behöver bara sätta det som ska ändras.
 
 signal state_changed(from_state: int, to_state: int)
+
+const RC := preload("res://scripts/road_chunk.gd")
 
 enum State { RIDE, POWERSLIDE, AIR, GRAB, UNWIND, MANUAL }
 
@@ -51,6 +65,17 @@ enum State { RIDE, POWERSLIDE, AIR, GRAB, UNWIND, MANUAL }
 @export var grab_points := 300.0            ## Poäng per helt varv ...
 @export var grab_points_per_s := 450.0      ## ... plus per sekund greppet hålls.
 @export var bail_speed_keep := 0.45         ## Andel av farten kvar efter en misslyckad landning.
+@export_group("Hinder")
+@export var rough_slowdown := 0.55          ## Andel av farten grus/smältvatten tar (utan manual).
+@export var rough_time := 0.7               ## ... under så här lång tid (s).
+@export var rough_manual_points := 200.0    ## Bonus för en manual över gruset/vattnet.
+@export var cow_speed_keep := 0.3           ## Andel av farten kvar efter en krock med en ko.
+@export var cow_jump_height := 1.25         ## Hoppets höjd när en ko står rakt fram (m).
+@export var cow_jump_points := 350.0        ## "Kohopp!" – hopp rakt över en ko.
+@export var cow_slide_points := 250.0       ## "Sladd runt kon!" – powerslide tätt förbi.
+@export var shortcut_air_drift := 1.8       ## Kurvans drift i luften efter en genvägsramp (× vanlig).
+@export var shortcut_points := 250.0        ## "Genväg!" – ren landning efter genvägsrampen.
+@export var shortcut_edge := 0.7            ## Landning närmare kanten än så (m) = vingel.
 @export_group("Manual")
 @export var manual_min_speed := 4.0         ## Lägsta fart för en manual (m/s).
 @export var manual_instability := 2.4       ## Hur snabbt en lutning växer av sig själv.
@@ -93,6 +118,8 @@ var _seed := 0.0
 var _vis_yaw := 0.0
 var _vis_pitch := 0.0
 var _vis_roll := 0.0
+var _shortcut := false      # flyger från en genvägsramp
+var _hazards: Node          # hazards.gd (frågas om en ko står i vägen vid hopp)
 
 
 func _ready() -> void:
@@ -207,6 +234,17 @@ func update(delta: float, steer: float) -> float:
 
 ## Landning efter en flygning (anropas av player.gd när hjulen tar i marken).
 func on_landed() -> void:
+	var shortcut := _shortcut
+	_shortcut = false
+	if shortcut and _player.active and not _player.is_crashed:
+		var room: float = RC.ROAD_HALF - absf(float(_player.lateral))
+		if room < shortcut_edge and state != State.GRAB and state != State.UNWIND:
+			_player.wobble(1.0)
+			_player.soft_slowdown(0.3, 0.5)
+			if _game and _game.has_method("trick_failed"):
+				_game.trick_failed("Nära kanten!")
+		elif state != State.GRAB and state != State.UNWIND:
+			_award("Genväg", shortcut_points, true)
 	if state == State.GRAB or state == State.UNWIND:
 		# Höll fortfarande greppet (eller hann inte räta upp sig): vingel och tappad fart.
 		spin = 0.0
@@ -221,6 +259,60 @@ func on_landed() -> void:
 		_pending = {}
 	if state == State.AIR:
 		_enter(State.RIDE)
+
+
+# ---------------------------------------------------------------- hinder
+
+## Åkaren rullar in på grus eller smältvatten (kind = "grus"/"smältvatten"). Returnerar true om
+## underlaget inte gjorde något (manual eller i luften), annars bromsar det och kombon bryts.
+func on_rough_ground(kind: String) -> bool:
+	var p = _player
+	if not p.active or p.is_crashed:
+		return true
+	if p.airborne or state == State.AIR or state == State.GRAB or state == State.UNWIND:
+		return true
+	if state == State.MANUAL:
+		_award("Manual över " + kind, rough_manual_points, true)
+		return true
+	if state == State.POWERSLIDE:
+		_end_slide(false)                 # sladden tappar greppet: ingen boost
+	p.soft_slowdown(rough_slowdown, rough_time)
+	p.wobble(0.7)
+	if _game and _game.has_method("trick_failed"):
+		_game.trick_failed("Tappade fästet i " + ("gruset" if kind == "grus" else "vattnet"))
+	return false
+
+
+## Krock med en ko: snubbla (ingen vurpa), tappa farten, kombon bryts.
+func on_cow_hit() -> void:
+	var p = _player
+	if not p.active or p.is_crashed:
+		return
+	spin = 0.0
+	_pending = {}
+	_shortcut = false
+	if state == State.MANUAL or state == State.POWERSLIDE:
+		balance = 0.0
+		slide_meter = 0.0
+	p.stumble()                               # halverar farten och vinglar till
+	p.forward_speed *= cow_speed_keep / 0.5
+	p.trick_bailed.emit()
+	if _game and _game.has_method("trick_failed"):
+		_game.trick_failed("Krock med en ko!")
+	_enter(State.RIDE)
+
+
+## En ko passerades tätt (inom ett par meter): över den i luften eller runt den i en sladd.
+func on_cow_passed(over: bool) -> void:
+	if over:
+		_award("Kohopp", cow_jump_points, true)
+	elif state == State.POWERSLIDE:
+		_award("Sladd runt kon", cow_slide_points, true)
+
+
+## Åkaren lämnar en ramp (anropas av hazards.gd när den flyger). shortcut = genvägsrampen.
+func on_ramp_launch(shortcut: bool) -> void:
+	_shortcut = shortcut
 
 
 ## Extra vridning av åkarens visuella del (läggs på i player._update_visual): skridskorna på
@@ -265,7 +357,12 @@ func _jump() -> void:
 		_enter(State.RIDE)
 		return
 	_pending = {}
-	_player.pop_jump(jump_height)
+	var h := jump_height
+	if _hazards == null:
+		_hazards = get_tree().get_first_node_in_group("ground_obstacles")
+	if _hazards and _hazards.has_method("cow_ahead") and _hazards.cow_ahead(_player.distance, _player.lateral, 9.0):
+		h = cow_jump_height
+	_player.pop_jump(h)
 	_enter(State.AIR)
 
 
@@ -306,9 +403,9 @@ func _update_balance(delta: float, steer: float) -> void:
 
 func _update_modifiers(delta: float) -> void:
 	var sliding := state == State.POWERSLIDE
-	drift_scale = slide_grip if sliding else 1.0
+	drift_scale = slide_grip if sliding else (shortcut_air_drift if _shortcut and _player.airborne else 1.0)
 	side_scale = slide_steer if sliding else 1.0
-	edge_safe = sliding
+	edge_safe = sliding or (_shortcut and _player.airborne)
 	var yaw := 0.0
 	var pitch := 0.0
 	var roll := 0.0

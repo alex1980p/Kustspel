@@ -4,6 +4,14 @@ extends Node3D
 ##    och gör trick i luften (mellanslag/E/Q). Man väljer själv – vägen bredvid är alltid fri.
 ##  * Vattenpölar (vägen och gränderna): farten sjunker mjukt ~25 % under en sekund, vatten stänker.
 ## Ramperna ger marken höjd via ground_at(), som spelaren läser i _ground_h().
+##
+## Alpvägen (COURSE.LEVEL == "alpine") har egna hinder, och reglerna för hur åkaren klarar dem
+## finns i trickmodulen (alpine_tricks.gd):
+##  * Grus och smältvatten i stället för pölar: utan manual tappar man fästet (farten sjunker
+##    kraftigt, kombon bryts); i en manual glider man över (on_rough_ground()).
+##  * Träramper vid vägarbeten (plankor, avspärrning, vedtrave). Genvägsrampen står på
+##    kurvans insida i skarpa svängar (on_ramp_launch()).
+##  * Korsande kor i några sektioner (cows.gd).
 
 const RC := preload("res://scripts/road_chunk.gd")
 const ALLEY := preload("res://scripts/alley.gd")
@@ -11,6 +19,8 @@ const COURSE := preload("res://scripts/course.gd")
 const TOON := preload("res://shaders/toon.gdshader")
 const PUDDLE_SHADER := preload("res://shaders/puddle.gdshader")
 const SPLASH_SOUND := preload("res://audio/Water_splash.mp3")
+const GRAVEL_SHADER := preload("res://shaders/gravel.gdshader")
+const COWS := preload("res://scripts/cows.gd")
 
 @export var road_path: NodePath
 @export var player_path: NodePath
@@ -19,6 +29,10 @@ const SPLASH_SOUND := preload("res://audio/Water_splash.mp3")
 @export var ramp_share := 0.6                ## Andel ramper/lådor (resten är vattenpölar).
 @export var puddle_slowdown := 0.25          ## Hur mycket av farten en pöl tar (under en sekund).
 @export var big_air_time := 0.75             ## Så länge i luften (s) räknas som ett stort hopp.
+@export_group("Alpvägen")
+@export var alpine_ramp_share := 0.45        ## Andel träramper (resten är grus/smältvatten).
+@export var gravel_share := 0.6              ## Andel grus av underlagen (resten smältvatten).
+@export var shortcut_curvature := 1.0 / 75.0 ## Så skarp sväng (1/radie) för en genvägsramp.
 
 const START_S := 90.0            ## Inga hinder i början av backen.
 const BEVEL := 0.22             ## Mjuk kant i sidled (åker man in från sidan glider man upp).
@@ -34,9 +48,13 @@ var _next_s := START_S
 var _prev_ps := 0.0
 var _alleys_done := {}
 
-var _puddles: Array = []   # {s, lat, k, L, W, alley, node, hit}
+var _puddles: Array = []   # {s, lat, k, L, W, alley, node, hit, kind, pass}
 var _ramps: Array = []     # {kind, s, len, lat, W, parts: [[a0, a1, h0, h1, pow]], node}
 var _air_t := -1.0         # tid i luften under pågående flygning
+var _alpine := false
+var _cows: Node            # cows.gd (bara på alpvägen)
+var _dust: Array[CPUParticles3D] = []
+var _dust_i := 0
 
 var _mats := {}
 var _splash: Array[CPUParticles3D] = []
@@ -52,14 +70,44 @@ func _ready() -> void:
 	_player = get_node(player_path)
 	_game = get_node_or_null(game_path)
 	_rng.randomize()
+	_alpine = COURSE.LEVEL == "alpine"
 	for i in 3:
 		_splash.append(_make_splash())
+	if _alpine:
+		for i in 2:
+			_dust.append(_make_splash(Color(0.62, 0.55, 0.45, 0.8)))
+		_cows = COWS.new()
+		_cows.name = "Cows"
+		_cows.setup(_road, _player, _game)
+		add_child(_cows)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = SPLASH_SOUND
 	_sound.bus = "Sfx" if AudioServer.get_bus_index("Sfx") >= 0 else "Master"
 	add_child(_sound)
-	_player.connect("took_off", func(): _air_t = 0.0)
+	_player.connect("took_off", _on_took_off)
 	_player.connect("landed", _on_landed)
+
+
+## Står en ko rakt fram (alpine_tricks.gd hoppar då högre)?
+func cow_ahead(s: float, lat: float, dist: float) -> bool:
+	return _cows != null and _cows.cow_ahead(s, lat, dist)
+
+
+func _on_took_off() -> void:
+	_air_t = 0.0
+	if not _alpine:
+		return
+	var tricks = _player.get("alpine_tricks")
+	if tricks == null:
+		return
+	# Vilken ramp lämnade åkaren? (genvägsrampen ger en riskfylld flygning över svängen)
+	var ps: float = _road.player_s()
+	var plat: float = _player.get("lateral")
+	for r in _ramps:
+		if ps > r["s"] - 0.5 and ps < r["s"] + r["len"] + 1.0 and absf(plat - _rlat(r, ps)) < r["W"] + 0.4:
+			tricks.on_ramp_launch(r.get("shortcut", false))
+			return
+	tricks.on_ramp_launch(false)
 
 
 func shift_origin(shift: Vector3) -> void:
@@ -162,6 +210,8 @@ func _clear() -> void:
 		for e in list:
 			(e["node"] as Node).queue_free()
 		list.clear()
+	if _cows:
+		_cows.reset()
 	_alleys_done.clear()
 	_next_s = START_S
 
@@ -197,6 +247,9 @@ func _place_main(s: float) -> void:
 		var a1 := ALLEY.end_s(idx)
 		if (s > a0 - 18.0 and s < a0 + 10.0) or (s > a1 - 10.0 and s < a1 + 18.0):
 			return
+	if _alpine:
+		_place_alpine(s)
+		return
 	if _rng.randf() < ramp_share:
 		var r := _rng.randf()
 		_ramps.append(_new_ramp(s, "kicker" if r < 0.42 else ("funbox" if r < 0.75 else "gap")))
@@ -214,17 +267,64 @@ func _place_main(s: float) -> void:
 		_puddles.append(_new_puddle(s, lat, 0.0, L, W, -1))
 
 
+## Alpvägen: träramp (genväg i skarpa svängar), grus eller smältvatten – aldrig där korna går.
+func _place_alpine(s: float) -> void:
+	if _cows and _cows.near_section(s, 25.0):
+		return
+	if s > COURSE.FINISH_S - 60.0:
+		return
+	# Skarp sväng strax fram: genvägsrampen på kurvans insida.
+	var curv: float = _road.path.curvature(s + 8.0) if _road.get("path") else 0.0
+	if absf(curv) > shortcut_curvature and _rng.randf() < 0.7:
+		_ramps.append(_new_ramp(s, "kicker", -1, false, signf(curv)))
+		return
+	if _rng.randf() < alpine_ramp_share:
+		_ramps.append(_new_ramp(s, "kicker" if _rng.randf() < 0.6 else "funbox"))
+		return
+	if _rng.randf() < gravel_share:
+		# Grus: rasat ner från bergssidan – ett brett stråk från ena kanten (andra sidan fri).
+		var W := _rng.randf_range(0.9, 1.4)
+		var side := 1.0 if _rng.randf() < 0.6 else -1.0
+		_puddles.append(_new_puddle(s, side * (RC.ROAD_HALF - W * 0.7), 0.0, _rng.randf_range(1.6, 2.6), W, -1, "grus"))
+	else:
+		# Smältvatten: en bäck som rinner tvärs över vägen från bergssidan (höger).
+		var W := _rng.randf_range(1.2, 1.6)
+		_puddles.append(_new_puddle(s, RC.ROAD_HALF - W * 0.75, _rng.randf_range(-0.25, 0.25),
+				_rng.randf_range(0.7, 1.0), W, -1, "smältvatten"))
+
+
+## För testerna: ett underlag eller en ramp precis där testet vill ha det.
+func spawn_patch(s: float, lat: float, kind: String, L := 2.0, W := 1.2) -> void:
+	_puddles.append(_new_puddle(s, lat, 0.0, L, W, -1, kind))
+
+
+func spawn_ramp(s: float, kind: String, lat: float, shortcut_side := 0.0) -> void:
+	var r := _new_ramp(s, kind, -1, false, shortcut_side)
+	if shortcut_side == 0.0:
+		r["lat"] = lat
+		(r["node"] as Node).queue_free()
+		r["node"] = _build_ramp(r, [])
+	_ramps.append(r)
+
+
 # ---------------------------------------------------------------- vattenpölar
 
 ## Ett av varje utseende, för shader-uppvärmningen på webben (anroparen frigör noderna).
 func warmup_nodes() -> Array:
 	var out := [_new_puddle(0.0, 0.0, 0.0, 1.0, 0.6, -1)["node"]]
+	if _alpine:
+		out.append(_new_puddle(0.0, 0.0, 0.0, 1.0, 0.6, -1, "grus")["node"])
+		out.append(_new_puddle(0.0, 0.0, 0.0, 1.0, 0.6, -1, "smältvatten")["node"])
+		out.append(_new_ramp(0.0, "kicker", -1, false, 1.0)["node"])
+		out.append(_new_ramp(0.0, "funbox")["node"])
+		out.append(_cows.warmup_node())
+		return out
 	for kind in ["kicker", "funbox", "gap"]:
 		out.append(_new_ramp(0.0, kind)["node"])
 	return out
 
 
-func _new_puddle(s: float, lat: float, k: float, L: float, W: float, alley: int) -> Dictionary:
+func _new_puddle(s: float, lat: float, k: float, L: float, W: float, alley: int, kind := "pöl") -> Dictionary:
 	var mi := MeshInstance3D.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var h0 := (ALLEY.ground(alley, s) if alley >= 0 else 0.0) + 0.014
@@ -272,10 +372,21 @@ func _new_puddle(s: float, lat: float, k: float, L: float, W: float, alley: int)
 		var m := ShaderMaterial.new()
 		m.shader = PUDDLE_SHADER
 		_mats["puddle"] = m
-	mesh.surface_set_material(0, _mats["puddle"])
+		var g := ShaderMaterial.new()
+		g.shader = GRAVEL_SHADER
+		_mats["grus"] = g
+		var w := ShaderMaterial.new()      # smältvatten: klarare, turkos fjällvatten
+		w.shader = PUDDLE_SHADER
+		w.set_shader_parameter("water_color", Color(0.22, 0.42, 0.50))
+		w.set_shader_parameter("sky_tint", Color(0.72, 0.88, 0.96))
+		w.set_shader_parameter("wet_color", Color(0.24, 0.22, 0.21))
+		w.set_shader_parameter("ripple", 0.06)
+		_mats["smältvatten"] = w
+	mesh.surface_set_material(0, _mats.get(kind, _mats["puddle"]))
 	mi.mesh = mesh
 	add_child(mi)
-	return {"s": s, "lat": lat, "k": k, "L": L, "W": W, "alley": alley, "node": mi, "hit": false}
+	return {"s": s, "lat": lat, "k": k, "L": L, "W": W, "alley": alley, "node": mi, "hit": false,
+			"kind": kind, "pass": false}
 
 
 func _update_puddles(ps: float, active: bool) -> void:
@@ -290,6 +401,10 @@ func _update_puddles(ps: float, active: bool) -> void:
 		var du: float = ps - p["s"]
 		var dv: float = plat - (p["lat"] + p["k"] * du)
 		var e := pow(du / (p["L"] * 0.95), 2.0) + pow(dv / (p["W"] * 0.95 + 0.15), 2.0)
+		if p["kind"] != "pöl":
+			if e < 1.0 and air < 0.15:
+				_rough(p, ps, plat)
+			continue
 		if e < 1.0 and air < 0.15:
 			p["hit"] = true
 			_player.call("soft_slowdown", puddle_slowdown, 1.0)
@@ -299,7 +414,39 @@ func _update_puddles(ps: float, active: bool) -> void:
 					_splash_at(_road.player_s(), _player.get("lateral"), 0.6))
 
 
-func _make_splash() -> CPUParticles3D:
+## Alpvägen: åkaren rullar på grus/smältvatten. Trickmodulen avgör (manual = glider över).
+## Släpper man manualen mitt på gruset tappar man fästet där.
+func _rough(p: Dictionary, ps: float, plat: float) -> void:
+	var tricks = _player.get("alpine_tricks")
+	if tricks == null:
+		return
+	if p["pass"] and tricks.is_manual():
+		return
+	if tricks.on_rough_ground(p["kind"]):
+		if not p["pass"]:
+			p["pass"] = true
+			_puff(p["kind"], ps, plat, 0.5)
+		return
+	p["hit"] = true
+	_puff(p["kind"], ps, plat, 1.0)
+
+
+func _puff(kind: String, s: float, lat: float, strength: float) -> void:
+	if kind == "smältvatten":
+		_splash_at(s, lat, strength)
+		return
+	var p := _dust[_dust_i]
+	_dust_i = (_dust_i + 1) % _dust.size()
+	var b := _basis(s, lat)
+	var speed: float = _player.get("forward_speed")
+	p.global_transform = Transform3D(b, global_transform * _pt(s + 0.3, lat, 0.05))
+	p.direction = (Vector3.UP * 0.6 + (-b.z) * clampf(speed / 18.0, 0.2, 1.0)).normalized()
+	p.initial_velocity_max = 1.6 + 1.8 * strength
+	p.amount = int(46 * strength) if strength < 1.0 else 46
+	p.restart()
+
+
+func _make_splash(color := Color(0.86, 0.94, 1.0, 0.85)) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = false
@@ -324,7 +471,7 @@ func _make_splash() -> CPUParticles3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.86, 0.94, 1.0, 0.85)
+	mat.albedo_color = color
 	mesh.material = mat
 	p.mesh = mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -425,7 +572,9 @@ static func _profile(r: Dictionary, a: float) -> float:
 
 
 ## En ramp: på huvudvägen (alley = -1) eller i en gränd (lat är då sidled från grändens mitt).
-func _new_ramp(s: float, kind: String, alley := -1, small := false) -> Dictionary:
+## shortcut_side != 0: alpvägens genvägsramp på kurvans insida (+1 höger, -1 vänster), högre och
+## längre, så att man flyger över svängen.
+func _new_ramp(s: float, kind: String, alley := -1, small := false, shortcut_side := 0.0) -> Dictionary:
 	var parts := []
 	var W := 0.85
 	var extras := []
@@ -433,6 +582,8 @@ func _new_ramp(s: float, kind: String, alley := -1, small := false) -> Dictionar
 		"kicker":
 			# Böjd hoppramp: allt brantare upp till kanten, sedan rakt ner bakom.
 			var H := _rng.randf_range(0.55, 0.75)
+			if shortcut_side != 0.0:
+				H = 0.85
 			var L := H * 4.4
 			parts = [[0.0, L, 0.0, H, 1.8]]
 		"funbox":
@@ -455,7 +606,10 @@ func _new_ramp(s: float, kind: String, alley := -1, small := false) -> Dictionar
 	# Andra halvan (minst ~2 m) är alltid fri.
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
 	var lat := side * ((ALLEY.HALF - W - 0.3) if alley >= 0 else (RC.ROAD_HALF - W - 0.6))
-	var r := {"kind": kind, "s": s, "len": length, "lat": lat, "W": W, "parts": parts, "alley": alley}
+	if shortcut_side != 0.0:
+		lat = shortcut_side * (RC.ROAD_HALF - W - 0.35)
+	var r := {"kind": kind, "s": s, "len": length, "lat": lat, "W": W, "parts": parts, "alley": alley,
+			"shortcut": shortcut_side != 0.0}
 	r["node"] = _build_ramp(r, extras)
 	return r
 
@@ -468,6 +622,10 @@ func _build_ramp(r: Dictionary, crate_span: Array) -> Node3D:
 	root.position = _pt(s0, _rlat(r, s0), _rbase(r, s0))
 	var paint: Color = RAMP_COLORS[_rng.randi() % RAMP_COLORS.size()]
 	var top_mat := _toon(Color(0.84, 0.68, 0.47))
+	if _alpine:
+		# Vägarbetets träramp: råa plankor, mörkare trä på sidorna.
+		paint = Color(0.62, 0.45, 0.30)
+		top_mat = _wood_mat()
 	var side_mat := _toon(paint)
 	var dark := _toon(paint.darkened(0.35))
 	var metal := _toon(Color(0.62, 0.64, 0.66))
@@ -539,8 +697,99 @@ func _build_ramp(r: Dictionary, crate_span: Array) -> Node3D:
 			for e in [-0.9, 0.9]:
 				var at: Vector3 = P.call(p[1] - 0.06, e, 0.0)
 				_mesh(root, _box(Vector3(0.08, float(p[3]), 0.08)), dark, Transform3D(B.call(p[1]), at + Vector3.UP * float(p[3]) * 0.5))
+	if _alpine:
+		_roadworks(root, r, P)
 	root.reset_physics_interpolation()
 	return root
+
+
+## Plankorna: toon med fläckar i ljust/mörkt trä (plankfogarna ritas som mörka ränder).
+func _wood_mat() -> ShaderMaterial:
+	if not _mats.has("wood"):
+		var m := _toon(Color(0.86, 0.70, 0.48)).duplicate() as ShaderMaterial
+		m.set_shader_parameter("patch_color", Color(0.70, 0.52, 0.34))
+		m.set_shader_parameter("patch_amount", 0.55)
+		m.set_shader_parameter("patch_scale", 0.9)
+		_mats["wood"] = m
+	return _mats["wood"]
+
+
+## Vägarbetet runt en träramp: rödvit avspärrning före rampen (på vägkantens sida) och en
+## vedtrave bredvid. Allt slås ihop till två meshar (få draw calls). Genvägsrampen får en
+## skylt med en pil som visar åt vilket håll svängen går.
+func _roadworks(root: Node3D, r: Dictionary, P: Callable) -> void:
+	var side := signf(r["lat"]) if r["lat"] != 0.0 else 1.0
+	var parts := []   # [mesh, transform, färg]
+	var red := Color(0.86, 0.24, 0.20)
+	var white := Color(0.96, 0.94, 0.90)
+	var wood := Color(0.55, 0.38, 0.24)
+	var log_end := Color(0.86, 0.68, 0.46)
+	var fwd: Vector3 = (P.call(0.5, 0.0, 0.0) - P.call(-0.5, 0.0, 0.0)).normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var B := Basis(right, Vector3.UP, -fwd)
+	# Avspärrningen: två bockar och en randig planka, en bit utanför rampens yttre kant.
+	var u := 1.0 + 0.35 / float(r["W"])
+	var bar_c: Vector3 = P.call(-0.6, u * side, 0.0)
+	for e in [-0.45, 0.45]:
+		var leg: Vector3 = bar_c + B.z * e
+		for tilt in [-0.25, 0.25]:
+			parts.append([_box(Vector3(0.06, 0.8, 0.06)), Transform3D(B * Basis(Vector3.RIGHT, tilt), leg + Vector3.UP * 0.38), wood])
+	for i in 6:
+		var z := -0.55 + 0.22 * i
+		parts.append([_box(Vector3(0.05, 0.2, 0.22)), Transform3D(B, bar_c + B.z * (z + 0.11) + Vector3.UP * 0.72), red if i % 2 == 0 else white])
+	# Vedtraven: stockar staplade längs rampens yttre sida.
+	var pile_c: Vector3 = P.call(float(r["len"]) * 0.5, u * side, 0.0) + right * side * 0.25
+	var logs := CylinderMesh.new()
+	logs.top_radius = 0.11
+	logs.bottom_radius = 0.11
+	logs.height = 0.55
+	logs.radial_segments = 8
+	logs.rings = 1
+	var rows := [5, 4, 3]
+	for row in rows.size():
+		var n: int = rows[row]
+		for i in n:
+			var z := (i - (n - 1) * 0.5) * 0.23
+			var at := pile_c + B.z * z + Vector3.UP * (0.11 + row * 0.2)
+			var lb := B * Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
+			parts.append([logs, Transform3D(lb, at), wood.lerp(log_end, 0.25 * _rng.randf())])
+			# Ändträet (ljust) syns som en tunn skiva i varje ände.
+			for e2 in [-0.28, 0.28]:
+				parts.append([_disc, Transform3D(lb, at + right * e2), log_end])
+	if r.get("shortcut", false):
+		# Skylt: gul pil mot svängens insida (där rampen står) – "genväg".
+		var post: Vector3 = P.call(-1.6, u * side, 0.0)
+		parts.append([_box(Vector3(0.07, 1.3, 0.07)), Transform3D(B, post + Vector3.UP * 0.65), wood])
+		parts.append([_box(Vector3(0.62, 0.36, 0.04)), Transform3D(B, post + Vector3.UP * 1.25 - B.z * 0.05), Color(0.98, 0.80, 0.25)])
+		var arrow := Basis(Vector3.FORWARD, -side * PI * 0.5)
+		parts.append([_arrow, Transform3D(B * arrow, post + Vector3.UP * 1.25 - B.z * 0.08), Color(0.16, 0.14, 0.13)])
+	var mi := MeshInstance3D.new()
+	mi.mesh = COWS._merge(parts)
+	mi.material_override = _vc_mat()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+var _disc: CylinderMesh = (func() -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = 0.1
+	m.bottom_radius = 0.1
+	m.height = 0.01
+	m.radial_segments = 8
+	m.rings = 1
+	return m).call()
+var _arrow: PrismMesh = (func() -> PrismMesh:
+	var m := PrismMesh.new()
+	m.size = Vector3(0.26, 0.24, 0.03)
+	return m).call()
+
+
+func _vc_mat() -> ShaderMaterial:
+	if not _mats.has("vc"):
+		var m := _toon(Color.WHITE).duplicate() as ShaderMaterial
+		m.set_shader_parameter("use_vertex_color", true)
+		_mats["vc"] = m
+	return _mats["vc"]
 
 
 ## En fyrhörning med normalen åt hållet out (utåt från rampen).

@@ -62,6 +62,12 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
   Manual, Hopp och Huka (`touch_buttons.gd`). Poäng via `game.trick_points()`; manualen håller
   kombon vid liv och använder balansmätaren. Spelaren läser `drift_scale`, `side_scale`,
   `edge_safe` och `visual_basis()`; `pop_jump()` och `on_landed()` kopplar hopp och landning.
+- **Alpvägens hinder:** `hazards.gd` lägger ut grus (`gravel.gdshader`) och smältvatten i
+  stället för pölar, träramper med avspärrning/vedtrave (genvägsrampen på kurvans insida i
+  skarpa svängar) och skapar `cows.gd` (korsande kor i 3 sektioner, hörnfärgade former).
+  Reglerna för hur åkaren klarar dem ligger i `alpine_tricks.gd`: `on_rough_ground()` (manual
+  glider över, annars inbromsning + bruten kombo), `on_ramp_launch()`, `on_cow_hit()`
+  (snubbla, ingen vurpa) och `on_cow_passed()` (Kohopp / Sladd runt kon).
 - **Mobil:** `platform.gd` (är det mobil?), `touch_controls.gd` (dra för att styra, tryck för
   att sparka, svep ner för att bromsa), `touch_buttons.gd` (Ollie, Kickflip, Shove-it, Huka),
   `rotate_prompt.gd` (spelas stående), `perf_governor.gd` (sänker grafiken stegvis vid låg FPS),
@@ -113,7 +119,7 @@ Godot --headless --path . --export-release "Web" build/web/index.html
 - `--mobile` efter `--` får spelet att bete sig som på mobil.
 - Tester i `tests/` (har `.gdignore`, följer inte med i spelet): kör med
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
-  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks`,
+  Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks|obstacles`,
   `test_buttons -- --mobile`.
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
