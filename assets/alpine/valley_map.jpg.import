@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc30uailbveka"
-path="res://.godot/imported/hill_side.png-0152483a8269c10f21bef009df7c21df.ctex"
+uid="uid://byr8wsylblcmw"
+path="res://.godot/imported/valley_map.jpg-d5322ea0756080df5eb7cdcbe3afbd0b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/alpine/hill_side.png"
-dest_files=["res://.godot/imported/hill_side.png-0152483a8269c10f21bef009df7c21df.ctex"]
+source_file="res://assets/alpine/valley_map.jpg"
+dest_files=["res://.godot/imported/valley_map.jpg-d5322ea0756080df5eb7cdcbe3afbd0b.ctex"]
 
 [params]
 

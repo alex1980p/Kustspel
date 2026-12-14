@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6bjo2k3sl5ex"
-path="res://.godot/imported/valley_floor.jpg-63b4d6280af3acc13373a6d7041d0993.ctex"
+uid="uid://bmsjdgg8svo02"
+path="res://.godot/imported/hill_strip_2.png-27796d2c4410f39d695672238832f068.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/alpine/valley_floor.jpg"
-dest_files=["res://.godot/imported/valley_floor.jpg-63b4d6280af3acc13373a6d7041d0993.ctex"]
+source_file="res://assets/alpine/hill_strip_2.png"
+dest_files=["res://.godot/imported/hill_strip_2.png-27796d2c4410f39d695672238832f068.ctex"]
 
 [params]
 

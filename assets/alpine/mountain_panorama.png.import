@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0nsiewtqscfq"
-path="res://.godot/imported/alpine_mountain.png-34a617cf1706efdc6ce38ac006f24048.ctex"
+uid="uid://d35yail1l00r0"
+path="res://.godot/imported/mountain_panorama.png-30647df92c4f91d126e6cf431af786d6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/alpine/alpine_mountain.png"
-dest_files=["res://.godot/imported/alpine_mountain.png-34a617cf1706efdc6ce38ac006f24048.ctex"]
+source_file="res://assets/alpine/mountain_panorama.png"
+dest_files=["res://.godot/imported/mountain_panorama.png-30647df92c4f91d126e6cf431af786d6.ctex"]
 
 [params]
 

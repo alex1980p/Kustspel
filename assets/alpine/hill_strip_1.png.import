@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hp2db3156udi"
-path="res://.godot/imported/cliff_side.png-683cd2dda512552ac2b6594984d8c164.ctex"
+uid="uid://2tv7dg4ubiy5"
+path="res://.godot/imported/hill_strip_1.png-52938d1c4c24e6d4e87728b6ff73389f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/alpine/cliff_side.png"
-dest_files=["res://.godot/imported/cliff_side.png-683cd2dda512552ac2b6594984d8c164.ctex"]
+source_file="res://assets/alpine/hill_strip_1.png"
+dest_files=["res://.godot/imported/hill_strip_1.png-52938d1c4c24e6d4e87728b6ff73389f.ctex"]
 
 [params]
 

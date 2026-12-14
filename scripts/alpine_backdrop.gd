@@ -3,13 +3,16 @@ extends Node3D
 ## smala 3D-vägen. Allt är oskuggat och billigt (en textur per bild, inga skuggor), så att
 ## mobilen orkar 60 FPS – djupet kommer från lagren, parallaxen och dimman.
 ##
-##   Valley    dalbotten (valley_floor.jpg) som ett stort, lätt lutande plan ~110 m under
-##             vägen. Följer spelaren med parallax (rör sig bara med en del av farten), så
+##   Valley    dalbotten (valley_map.jpg, speglad upprepning i shaders/valley.gdshader) som
+##             ett stort, lätt lutande plan ~110 m under vägen. Följer spelaren med parallax (rör sig bara med en del av farten), så
 ##             den känns långt borta. Den vanliga dimman tonar den mot himlen.
-##   Wings     kulisser längs vägen: klippväggen (cliff_side.png) på bergsidan till höger,
-##             gräskullen (hill_side.png) på dalsidan till vänster, i tre djuplager. De står
-##             på riktiga platser längs vägen (äkta parallax) och flyttas fram när man åkt förbi.
-##   Far       berget (alpine_mountain.png) och molnen långt fram, som följer kameran på
+##   Wings     kulisser längs vägen: klippremsan (cliff_strip.png) på bergsidan till höger,
+##             kullremsorna (hill_strip_1/2.png) på dalsidan till vänster, i tre djuplager.
+##             Remsorna har mjukt tonade sidor och står omlott, så de flyter ihop till ett
+##             sammanhängande landskap. Bild, spegling och höjd varierar per kuliss, så samma
+##             motiv inte återkommer i takt. De står på riktiga platser längs vägen (äkta
+##             parallax) och flyttas fram när man åkt förbi.
+##   Far       bergskedjan (mountain_panorama.png) och molnen långt fram, som följer kameran på
 ##             fast avstånd (man kommer aldrig närmare horisonten). Molnen driver långsamt.
 
 const COURSE := preload("res://scripts/course.gd")
@@ -25,24 +28,25 @@ const PLATFORM := preload("res://scripts/platform.gd")
 @export var valley_ahead := 520.0           ## Planets mitt ligger så här långt fram vid start.
 @export_group("Horisonten")
 @export var far_distance := 3000.0          ## Berget står så här långt fram (−Z).
-@export var far_drop := 950.0               ## Bergets fot under vägen (döljs bakom dalbotten).
-@export var far_side := -120.0
+@export var far_drop := 720.0               ## Bergskedjans fot under vägen (går över i dis).
+@export var far_side := 0.0
 @export var cloud_drift := 2.6              ## Molnens fart i sidled (m/s på flera km avstånd).
 @export var cloud_span := 5600.0
 @export_group("Kulisser")
-@export var cliff_texture: Texture2D
-@export var hill_texture: Texture2D
+@export var cliff_textures: Array[Texture2D] = []    ## Bergsidan (höger).
+@export var hill_textures: Array[Texture2D] = []     ## Dalsidan (vänster).
 @export var wings_ahead := 900.0            ## Kulisser läggs ut så här långt fram.
 
 ## Kulisslagren: [sida (+1 höger/-1 vänster), sidoläge (m), avstånd mellan (m), bredd (m),
 ## fot under vägen (m), vridning in mot vägen (grader)]. Närmast först.
+## Avståndet är kortare än bredden: grannarna överlappar, och de tonade sidorna döljer skarven.
 const LAYERS := [
-	[1.0, 105.0, 130.0, 170.0, 45.0, 26.0],
-	[1.0, 180.0, 210.0, 290.0, 100.0, 18.0],
-	[1.0, 290.0, 300.0, 460.0, 165.0, 12.0],
-	[-1.0, 95.0, 140.0, 170.0, 150.0, 26.0],
-	[-1.0, 180.0, 220.0, 310.0, 215.0, 16.0],
-	[-1.0, 310.0, 320.0, 520.0, 300.0, 10.0],
+	[1.0, 110.0, 170.0, 280.0, 20.0, 26.0],
+	[1.0, 200.0, 280.0, 460.0, 60.0, 18.0],
+	[1.0, 330.0, 420.0, 720.0, 120.0, 12.0],
+	[-1.0, 100.0, 170.0, 280.0, 120.0, 26.0],
+	[-1.0, 200.0, 290.0, 480.0, 170.0, 16.0],
+	[-1.0, 340.0, 430.0, 760.0, 240.0, 10.0],
 ]
 
 var _camera: Node3D
@@ -55,8 +59,7 @@ var _cloud_x: Array[float] = []
 var _cloud_speed: Array[float] = []
 var _valley_anchor := Vector3.ZERO
 var _anchor_set := false
-var _wing_mats := {}
-var _wing_mesh := {}
+var _wing_looks := {}                 # sida -> [[material, mesh], ...]
 var _layer_next: Array[float] = []    # nästa sträcka att ställa en kuliss på, per lager
 var _wings: Array = []                # {node, s}
 
@@ -130,27 +133,28 @@ func _follow_far(center: Vector3) -> void:
 
 func _build_wing_materials() -> void:
 	for side in [1.0, -1.0]:
-		var tex: Texture2D = cliff_texture if side > 0.0 else hill_texture
-		if tex == null:
-			continue
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_texture = tex
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.texture_repeat = false
-		# Tonas bort på nära håll: en målad kuliss som kameran kommer nära blir annars en
-		# suddig, jättelik bild. Från ~170 m och längre bort syns den helt.
-		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		m.distance_fade_min_distance = 70.0
-		m.distance_fade_max_distance = 170.0
-		_wing_mats[side] = m
-		var q := QuadMesh.new()
-		var aspect := float(tex.get_height()) / float(tex.get_width())
-		q.size = Vector2(1.0, aspect)
-		q.center_offset = Vector3(0.0, aspect * 0.5, 0.0)   # foten i nodens origo
-		_wing_mesh[side] = q
+		var looks := []
+		for tex: Texture2D in (cliff_textures if side > 0.0 else hill_textures):
+			if tex == null:
+				continue
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_texture = tex
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.texture_repeat = false
+			# Tonas bort på nära håll: en målad kuliss som kameran kommer nära blir annars en
+			# suddig, jättelik bild. Från ~170 m och längre bort syns den helt.
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+			m.distance_fade_min_distance = 70.0
+			m.distance_fade_max_distance = 170.0
+			var q := QuadMesh.new()
+			var aspect := float(tex.get_height()) / float(tex.get_width())
+			q.size = Vector2(1.0, aspect)
+			q.center_offset = Vector3(0.0, aspect * 0.5, 0.0)   # foten i nodens origo
+			looks.append([m, q])
+		_wing_looks[side] = looks
 
 
 func _update_wings(ps: float) -> void:
@@ -173,7 +177,8 @@ func _update_wings(ps: float) -> void:
 func _place_wing(layer: int, s: float) -> void:
 	var l: Array = LAYERS[layer]
 	var side: float = l[0]
-	if not _wing_mats.has(side):
+	var looks: Array = _wing_looks.get(side, [])
+	if looks.is_empty():
 		return
 	var rnd := _hash01(layer * 131 + int(s))
 	var width: float = l[3] * (0.85 + 0.3 * rnd)
@@ -187,13 +192,15 @@ func _place_wing(layer: int, s: float) -> void:
 	var a := deg_to_rad(float(l[5]))
 	var normal := (-f * cos(a) - r * side * sin(a)).normalized()
 	var x_axis := Vector3.UP.cross(normal).normalized()
+	# Variation: vilken bild, spegelvänd eller inte och lite olika höjd.
+	var look: Array = looks[int(_hash01(layer * 389 + int(s) * 7) * looks.size()) % looks.size()]
+	var flip := -1.0 if _hash01(layer * 53 + int(s) * 11) < 0.5 else 1.0
+	var tall := 0.85 + 0.4 * _hash01(layer * 17 + int(s) * 5)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _wing_mesh[side]
-	mi.material_override = _wing_mats[side]
+	mi.mesh = look[1]
+	mi.material_override = look[0]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Bildens höga del hamnar längst ut från vägen: klippan stiger åt höger i bilden,
-	# kullen åt vänster – därför speglas de aldrig.
-	mi.transform = Transform3D(Basis(x_axis * width, Vector3.UP * width, normal * width), p)
+	mi.transform = Transform3D(Basis(x_axis * width * flip, Vector3.UP * width * tall, normal * width), p)
 	_wings_root.add_child(mi)
 	_wings.append({"node": mi, "s": s})
 
