@@ -6,11 +6,12 @@ extends Node3D
 ##   Valley    dalbotten (valley_map.jpg, speglad upprepning i shaders/valley.gdshader) som
 ##             ett stort, lätt lutande plan ~110 m under vägen. Följer spelaren med parallax
 ##             (rör sig bara med en del av farten), så den känns långt borta.
-##   Wings     sidobergen: obrutna band längs vägen, i tre djup på varje sida – klippremsan
-##             (cliff_strip.png) på bergsidan till höger, kullremsorna (hill_strip_1/2.png) på
-##             dalsidan till vänster. Bilden upprepas speglad (shaders/painted_strip.gdshader),
-##             så bandet tar aldrig slut och byts aldrig ut. Banden följer en utjämnad version
-##             av vägen (inga tvära kurvor) och står på riktiga platser: äkta parallax.
+##   Wings     sidobergen: obrutna band längs vägen, i tre djup på bergsidan till höger
+##             (cliff_strip.png). Dalsidan till vänster är öppen: bara dalbotten och horisonten.
+##             Bilden upprepas speglad (shaders/painted_strip.gdshader), så bandet byts aldrig
+##             ut. Längst fram sjunker bandet mjukt ner i dalbotten (inget tvärt slut). Banden
+##             följer en utjämnad version av vägen (inga tvära kurvor) och står på riktiga
+##             platser: äkta parallax.
 ##   Ring      bergskedjan (mountain_panorama.png) runt hela horisonten, på insidan av en
 ##             cylinder som följer kameran (shaders/horizon_ring.gdshader).
 ##   Far       berget med byn (alpine_mountain.png) mitt fram och molnen, som följer kameran
@@ -37,11 +38,12 @@ const PLATFORM := preload("res://scripts/platform.gd")
 @export var ring_texture: Texture2D
 @export var ring_radius := 3000.0           ## Bergsringen runt kameran (bakom byberget).
 @export var ring_drop := 640.0              ## Ringens fot under vägen (går över i dis).
-@export var ring_tiles := 3                 ## Panoramat varvet runt: färre = större berg.
+@export var ring_tiles := 2                 ## Panoramat varvet runt: färre = större (närmare) berg.
 @export_group("Kulisser")
 @export var cliff_textures: Array[Texture2D] = []    ## Bergsidan (höger).
-@export var hill_textures: Array[Texture2D] = []     ## Dalsidan (vänster).
-@export var wings_ahead := 1700.0           ## Sidobergen byggs ut så här långt fram (slutet döljs i diset).
+@export var hill_textures: Array[Texture2D] = []     ## Dalsidan (vänster), används inte nu.
+@export var wings_ahead := 1700.0           ## Sidobergen byggs ut så här långt fram.
+@export var wings_taper := 650.0            ## Så här långt före slutet börjar bandet sjunka ner i dalen.
 
 ## Sidobergens band: [sida (+1 höger/-1 vänster), sidoläge från den utjämnade vägen (m),
 ## bildbredd längs vägen (m), fot under vägen (m), bild (index i cliff/hill_textures)].
@@ -52,9 +54,7 @@ const LAYERS := [
 	[1.0, 190.0, 800.0, 125.0, 0],
 	[1.0, 330.0, 1250.0, 135.0, 0],
 	[1.0, 520.0, 1800.0, 150.0, 0],
-	# Dalsidan: bara låga kullar långt ute, så utsikten över dalen blir kvar.
-	[-1.0, 380.0, 1300.0, 200.0, 1],
-	[-1.0, 600.0, 1700.0, 300.0, 0],
+	# Dalsidan (vänster) har inga band: utsikten över dalbotten ska vara fri.
 ]
 const SEG_LEN := 240.0      # ett bandstycke (en mesh) per så här många meter
 const STEP := 10.0          # punkter längs bandet
@@ -196,6 +196,7 @@ func _build_wing_materials() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/painted_strip.gdshader")
 		m.set_shader_parameter("tex", tex)
+		m.set_shader_parameter("taper", wings_taper)
 		_layer_mats.append(m)
 		_layer_aspect.append(float(tex.get_height()) / float(tex.get_width()))
 
@@ -206,6 +207,10 @@ func _update_wings(ps: float) -> void:
 			(_wings[i]["node"] as Node).queue_free()
 			_wings.remove_at(i)
 	var horizon := minf(ps + wings_ahead, COURSE.LAST_CHUNK * COURSE.CHUNK + 2000.0)
+	# Bandets slut följer med framför spelaren: där sjunker berget ner i dalbotten.
+	for m in _layer_mats:
+		if m:
+			(m as ShaderMaterial).set_shader_parameter("end_s", horizon - 40.0)
 	var built := 0
 	for i in LAYERS.size():
 		while _layer_next[i] < horizon and built < 2:     # högst några per bildruta
@@ -236,10 +241,13 @@ func _build_band(layer: int, s0: float) -> void:
 		var hv := 1.0 + 0.12 * sin(s / 190.0 + layer * 1.7) + 0.06 * sin(s / 77.0 + layer)
 		var top := foot + Vector3.UP * height * hv
 		var u := s / tile + layer * 0.37
-		var cur := [_wings_root.to_local(foot), _wings_root.to_local(top), u]
+		var cur := [_wings_root.to_local(foot), _wings_root.to_local(top), u, s]
 		if not prev.is_empty():
-			for v in [[prev[0], prev[2], 1.0], [cur[0], u, 1.0], [cur[1], u, 0.0], [prev[0], prev[2], 1.0], [cur[1], u, 0.0], [prev[1], prev[2], 0.0]]:
+			# UV2: vägläget s och hur djupt bandet kan sjunka (shadern sänker slutet).
+			var ps_: float = prev[3]
+			for v in [[prev[0], prev[2], 1.0, ps_], [cur[0], u, 1.0, s], [cur[1], u, 0.0, s], [prev[0], prev[2], 1.0, ps_], [cur[1], u, 0.0, s], [prev[1], prev[2], 0.0, ps_]]:
 				st.set_uv(Vector2(v[1], v[2]))
+				st.set_uv2(Vector2(v[3], height * 1.3))
 				st.add_vertex(v[0])
 		prev = cur
 	var mi := MeshInstance3D.new()

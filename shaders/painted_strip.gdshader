@@ -6,6 +6,16 @@ render_mode unshaded, blend_mix, cull_disabled, shadows_disabled;
 
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float energy = 1.0;
+// Bandets slut framför spelaren (vägläge s, uppdateras varje bildruta): sista `taper` metrarna
+// sjunker bandet mjukt ner under dalbotten, så berget sluttar ner i dalen i stället för att
+// sluta tvärt. UV2 = (vägläge s, hur djupt det kan sjunka).
+uniform float end_s = 1.0e9;
+uniform float taper = 600.0;
+
+void vertex() {
+	float k = smoothstep(end_s - taper, end_s, UV2.x);
+	VERTEX.y -= UV2.y * k;
+}
 
 void fragment() {
 	// UV.x räknas i bildbredder längs vägen. Gradienten tas från den obrutna koordinaten, så

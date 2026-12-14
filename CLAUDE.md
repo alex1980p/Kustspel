@@ -72,9 +72,10 @@ oskuggade, utan skuggor – för 60 FPS på mobil.
   (`valley.gdshader`), parallax 0.5. Når förbi bergen så att bergen står på dalen.
 - **Sidoberg:** obrutna band längs en utjämnad väg (`painted_strip.gdshader`, speglad
   upprepning, tonas bort sett från kanten). Foten under dalbotten → svävar aldrig.
-  Klippremsa till höger, låga kullar långt ut till vänster (utsikten över dalen ska synas).
+  Klippremsa bara till höger; vänster är öppen dalbotten. Remsans slut framför spelaren
+  sjunker mjukt ner i dalen (`end_s`/`taper` i shadern, `wings_taper`).
 - **Horisont:** `alpine_mountain.png` (berget med byn) mitt fram + `mountain_panorama.png`
-  på en ring runt kameran (`horizon_ring.gdshader`, 3 kopior) – berg åt alla håll.
+  på en ring runt kameran (`horizon_ring.gdshader`, 2 kopior = större berg) – berg åt alla håll.
 - **Bildregler:** råbilder på vit bakgrund läggs i `assets/alpine/source/`, frilägg med
   `tools/prepare_alpine.py` (flood fill från kanterna så snö/moln blir kvar). Remsor och
   panorama får inga tonade sidokanter (de speglas i spelet). Diset vid bergens fot behåller
