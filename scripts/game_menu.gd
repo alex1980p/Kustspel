@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Knapparna uppe i högra hörnet och pausmenyn.
 ##  - Musik på/av (alltid synlig, även på startskärmen). Valet sparas (audio.gd).
+##  - Spöket på/av (ditt bästa åk, ghost.gd). Valet sparas.
 ##  - Meny (under åket, efter vurpan och i mål): pausar spelet och visar
 ##    Fortsätt · Börja om · Byt bana (tillbaka till startskärmen med banvalet) och styrguiden.
 ##  - Esc öppnar/stänger menyn på dator.
@@ -12,6 +13,7 @@ const WARM := Color(1.0, 0.86, 0.62)
 const HAZE := Color(1.0, 0.93, 0.80)
 const AUDIO := preload("res://scripts/audio.gd")
 const GUIDE := preload("res://scripts/controls_guide.gd")
+const GHOST := preload("res://scripts/ghost.gd")
 const SIZE := 64.0
 const MARGIN := 24.0
 
@@ -48,6 +50,26 @@ class IconButton:
 				var y := c.y + (i - 1) * u * 0.15
 				_bar(Vector2(c.x - u * 0.2, y), Vector2(c.x + u * 0.2, y), u * 0.065, ink)
 			return
+		if kind == "ghost":
+			# Ett litet spöke: rundad topp, vågig nederkant och två ögon.
+			var hw := u * 0.19
+			var top := c.y - u * 0.06
+			var pts := PackedVector2Array()
+			for k in 13:
+				var ang := PI + PI * float(k) / 12.0
+				pts.append(Vector2(c.x + cos(ang) * hw, top + sin(ang) * hw))
+			var bot := c.y + u * 0.24
+			pts.append(Vector2(c.x + hw, bot))
+			for k in 6:
+				var x := c.x + hw - (2.0 * hw) * float(k + 1) / 6.0
+				pts.append(Vector2(x, bot - (u * 0.07 if k % 2 == 0 else 0.0)))
+			draw_colored_polygon(pts, ink)
+			for ex in [-1.0, 1.0]:
+				draw_circle(Vector2(c.x + ex * u * 0.07, top + u * 0.02), u * 0.04, bg)
+			if not on:
+				_bar(c + Vector2(-u * 0.27, -u * 0.27), c + Vector2(u * 0.27, u * 0.27), u * 0.1, Color(bg, 1.0))
+				_bar(c + Vector2(-u * 0.25, -u * 0.25), c + Vector2(u * 0.25, u * 0.25), u * 0.06, Color(0.75, 0.25, 0.2, 0.95))
+			return
 		# Musiknot: två huvuden, skaft och balk.
 		var h1 := c + Vector2(-u * 0.13, u * 0.15)
 		var h2 := c + Vector2(u * 0.15, u * 0.10)
@@ -78,6 +100,7 @@ var game: Node                 ## game.gd (sätts innan add_child)
 var font: Font
 var is_open := false
 var _music: IconButton
+var _ghost_btn: IconButton
 var _menu: IconButton
 var _bar: HBoxContainer
 var _overlay: Control
@@ -113,6 +136,11 @@ func _ready() -> void:
 	_music.tooltip_text = "Musik på/av"
 	_music.pressed.connect(_toggle_music)
 	_bar.add_child(_music)
+	_ghost_btn = IconButton.new("ghost")
+	_ghost_btn.on = GHOST.is_on()
+	_ghost_btn.tooltip_text = "Spöket (ditt bästa åk) på/av"
+	_ghost_btn.pressed.connect(_toggle_ghost)
+	_bar.add_child(_ghost_btn)
 	_menu = IconButton.new("menu")
 	_menu.tooltip_text = "Meny"
 	_menu.pressed.connect(toggle)
@@ -188,10 +216,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func claims(pos: Vector2) -> bool:
 	if is_open:
 		return true
-	for b: Control in [_music, _menu]:
+	for b: Control in [_music, _ghost_btn, _menu]:
 		if b.is_visible_in_tree() and b.get_global_rect().grow(10.0).has_point(pos):
 			return true
 	return false
+
+
+func _toggle_ghost() -> void:
+	_ghost_btn.on = not _ghost_btn.on
+	GHOST.set_on(_ghost_btn.on)
+	get_tree().call_group("ghost", "set_enabled", _ghost_btn.on)
+	_ghost_btn.queue_redraw()
 
 
 func _toggle_music() -> void:

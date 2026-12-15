@@ -71,7 +71,12 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
   checkpoint" sätter `COURSE.START_S` och laddar om banan; spelaren börjar där (`distance`
   initieras från START_S). Börja om/Byt bana/mål rensar läget. Portarna: `checkpoints.gd`.
   Allt som följer spelaren måste klara start mitt på banan (kulissband, kor, hinder).
-- **Meny och ljud:** `game_menu.gd` (CanvasLayer, går även i paus): musik på/av och menyknapp
+- **Spöket:** `ghost.gd` (skapas av `game.gd`, grupp `ghost`): spelar in åket 10 ggr/s i
+  vägens ram (sträcka + läge, bräda, åkare, animation) och sparar bästa åket per bana i
+  `user://ghost_<bana>.dat` (i mål slår vurpa; snabbaste tid, annars längsta sträcka). Spelas
+  upp efter `game.run_time` (fungerar även från checkpoint; sådana åk spelas inte in) som en
+  ljusblå kopia av åkaren utan skript. På från början; knapp i hörnet (`settings`/`ghost`).
+- **Meny och ljud:** `game_menu.gd` (CanvasLayer, går även i paus): musik på/av, spöke på/av och menyknapp
   uppe till höger; menyn pausar och erbjuder Fortsätt / Börja om / Byt bana (`game.leave()`),
   Esc öppnar den. Musikvalet sparas i `user://kustskate.cfg` (sektion `settings`, `audio.gd`
   `music_on()`/`set_music_on()`, mutar bussen Music). Alpvägen har egen musik
@@ -145,14 +150,15 @@ Godot --headless --path . --export-release "Web" build/web/index.html
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
   Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks|obstacles`,
   `test_buttons -- --mobile`, `test_menu -- alpine|coast`,
-  `test_checkpoint -- alpine|coast`, `test_pasture`.
+  `test_checkpoint -- alpine|coast`, `test_pasture`, `test_ghost -- alpine|coast`.
   `render_detour.gd` (env IDX, SHOTS) tar bilder längs en Betesväg.
   `render_menu.gd` (env SCENE) tar bilder av startskärmen, åket och pausmenyn.
   `render_warmup.gd` (env SCENE) tar bilder av startskärmen medan shaders förbereds
   (rutnätet i `shader_warmup.gd` ska vara osynligt, under en pixel).
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
-- Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.
+- Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`
+  och `ghost_*.dat`.
 - Kontrollera båda banorna efter ändringar i delad kod (course, road_path, game, player, shaders).
 
 ## Publicera (bara efter "Ja, ladda upp")

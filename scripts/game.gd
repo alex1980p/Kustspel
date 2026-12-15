@@ -119,6 +119,8 @@ var _cp_sub: Label                            # raden under checkpoint-bannern
 var _guide: Control             # styrguiden (controls_guide.gd) på startskärmen
 var _corner: CanvasLayer        # musik på/av + meny (game_menu.gd)
 const GUIDE := preload("res://scripts/controls_guide.gd")
+const GHOST := preload("res://scripts/ghost.gd")
+var _ghost: Node                # spöket: bästa åket på banan (ghost.gd)
 
 
 ## Kompilera alla shaders medan startskärmen visas (webben hackar annars första gången
@@ -161,6 +163,10 @@ func _ready() -> void:
 	_build_ui()
 	_build_results()
 	var resumed := not resume.is_empty()
+	_ghost = GHOST.new()
+	_ghost.name = "Ghost"
+	_ghost.setup(self, _player, resumed)
+	get_parent().add_child.call_deferred(_ghost)
 	if resumed:
 		score = int(resume["score"])
 		run_time = float(resume["run_time"])
@@ -281,6 +287,7 @@ func _on_crashed(_side: float) -> void:
 	if _audio:
 		_audio.set_crashed(true)
 	var dist := int(round(_player.get("final_distance")))
+	_ghost.end_run(false, run_time, float(_player.get("final_distance")))
 	var new_best := dist > best
 	if new_best:
 		best = dist
@@ -1020,6 +1027,7 @@ func finish_line_crossed(over: float) -> void:
 		return
 	finished = true
 	finish_time = maxf(run_time - over, 0.0)
+	_ghost.end_run(true, finish_time, Course.FINISH_S)
 	_hud.call("set_time", finish_time)
 	_popup("MÅL!  " + HUD.format_time(finish_time))
 
