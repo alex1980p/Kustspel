@@ -279,12 +279,23 @@ func on_rough_ground(kind: String) -> bool:
 	p.soft_slowdown(rough_slowdown, rough_time)
 	p.wobble(0.7)
 	if _game and _game.has_method("trick_failed"):
-		_game.trick_failed("Tappade fästet i " + ("gruset" if kind == "grus" else "vattnet"))
+		var where: String = {"grus": "i gruset", "smältvatten": "i vattnet"}.get(kind, "på " + kind)
+		_game.trick_failed("Tappade fästet " + where)
 	return false
 
 
 ## Krock med en ko: snubbla (ingen vurpa), tappa farten, kombon bryts.
 func on_cow_hit() -> void:
+	on_obstacle_hit("Krock med en ko!")
+
+
+## Ett hinder klarat (Betesvägen: Höbalshopp, Under/Över bommen).
+func on_obstacle_passed(move: String, points: float) -> void:
+	_award(move, points, true)
+
+
+## Rakt in i ett hinder (ko, höbal, bom): snubbla (ingen vurpa), tappa farten, kombon bryts.
+func on_obstacle_hit(message: String) -> void:
 	var p = _player
 	if not p.active or p.is_crashed:
 		return
@@ -298,7 +309,7 @@ func on_cow_hit() -> void:
 	p.forward_speed *= cow_speed_keep / 0.5
 	p.trick_bailed.emit()
 	if _game and _game.has_method("trick_failed"):
-		_game.trick_failed("Krock med en ko!")
+		_game.trick_failed(message)
 	_enter(State.RIDE)
 
 

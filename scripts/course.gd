@@ -69,7 +69,7 @@ static func configure(level: String) -> void:
 		LAST_CHUNK = 27                 # vägen slutar 180 m efter målet, gömd bakom krönet
 		CREST_S = 1580.0
 		TARGET_TIME = 110.0
-		ALLEYS = false
+		ALLEYS = true                   # Betesvägarna (alley.gd, egen form på alpvägen)
 		CHECKPOINTS = [400.0, 800.0, 1150.0]
 		MOUNTAIN_SLOPE = 16.0
 		EASE_START = 1380.0

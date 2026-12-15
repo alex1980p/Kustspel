@@ -18,6 +18,8 @@ const COURSE := preload("res://scripts/course.gd")
 const ENV := preload("res://scripts/env_library.gd")
 const PLATFORM := preload("res://scripts/platform.gd")
 const FINISH := preload("res://scenes/FinishLine.tscn")
+const ALLEY := preload("res://scripts/alley.gd")
+const COWS := preload("res://scripts/cows.gd")
 const TOON := preload("res://shaders/toon.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const ROAD_ALBEDO := preload("res://textures/road_albedo.png")
@@ -49,6 +51,7 @@ var _rows: Array[Dictionary] = []
 var _ss: Array[float] = []
 var _terrain: ArrayMesh
 var _jobs: Array[Callable] = []
+var _aidx := -1              # Betesvägen som går genom vägbiten (alley.gd), annars -1
 
 
 func setup(idx: int, road_path, start_s: float, defer := false) -> void:
@@ -56,12 +59,16 @@ func setup(idx: int, road_path, start_s: float, defer := false) -> void:
 	s0 = start_s
 	index = idx
 	_origin = path.pos64(s0)
+	_aidx = ALLEY.covering(idx)
 	_ensure_materials()
 	_jobs = [_begin_terrain]
 	for key in SURFACES:
 		_jobs.append(_terrain_surface.bind(key))
 	_jobs.append(_build_hardware)
 	_jobs.append(_build_poles)
+	if _aidx >= 0:
+		_jobs.append(_build_track)
+		_jobs.append(_build_pasture)
 	if _has_finish():
 		_jobs.append(_place_finish)
 	if defer:
@@ -140,8 +147,42 @@ func _profiles(s: float) -> Dictionary:
 		"gravel": PackedVector2Array([Vector2(-3.25, -0.06), Vector2(-HALF, 0.0)]),
 		"grass": PackedVector2Array([Vector2(-6.4 - n2, -0.55 + n2 * 0.3), Vector2(-3.25, -0.06)]),
 		"slope_down": _squeeze(down, reach_l),
-		"slope_up": _squeeze(up, reach_r),
+		"slope_up": _squeeze(_pasture_up(s, up) if _aidx >= 0 else up, reach_r),
 	}
+
+
+## Bergsidans profil i en vägbit med en Betesväg: alltid 8 punkter (raderna i en vägbit måste ha
+## lika många). Där vägen går: två kanter, plan väg på grusvägens höjd och slänter upp/ner mot
+## ängen; annars ängen som vanligt med två extra punkter.
+func _pasture_up(s: float, up: PackedVector2Array) -> PackedVector2Array:
+	var a := s - _aidx * CHUNK_LENGTH
+	if a < ALLEY.FORK or a > ALLEY.MERGE:
+		var m1 := up[2].lerp(up[3], 1.0 / 3.0)
+		var m2 := up[2].lerp(up[3], 2.0 / 3.0)
+		return PackedVector2Array([up[0], up[1], up[2], m1, m2, up[3], up[4], up[5]])
+	var c := ALLEY.center(_aidx, s)
+	var hw := ALLEY.half(_aidx, s)
+	var g := ALLEY.ground(_aidx, s)
+	var x2 := maxf(c - hw - 1.1, 3.2)
+	var x3 := maxf(c - hw, x2 + 0.05)
+	var x4 := maxf(c + hw, x3 + 0.1)
+	var x5 := maxf(c + hw + 1.3, x4 + 0.3)
+	var x6 := maxf(up[4].x, x5 + 1.0)
+	var x7 := maxf(up[5].x, x6 + 2.0)
+	return PackedVector2Array([up[0], up[1],
+		Vector2(x2, lerpf(_prof_h(up, x2), g, 0.6)), Vector2(x3, g - 0.04), Vector2(x4, g - 0.04),
+		Vector2(x5, lerpf(_prof_h(up, x5), g, 0.6)), Vector2(x6, maxf(up[4].y, g * 0.8)),
+		Vector2(x7, up[5].y + maxf(g - 1.0, 0.0) * 0.5)])
+
+
+## Höjden i en profil vid sidoläget lat (rak interpolation).
+static func _prof_h(prof: PackedVector2Array, lat: float) -> float:
+	if lat <= prof[0].x:
+		return prof[0].y
+	for i in prof.size() - 1:
+		if lat <= prof[i + 1].x:
+			return lerpf(prof[i].y, prof[i + 1].y, inverse_lerp(prof[i].x, prof[i + 1].x, lat))
+	return prof[-1].y
 
 
 ## Trycker ihop en profil i sidled så att den slutar inom reach meter från vägens mitt
@@ -228,8 +269,15 @@ func _build_hardware() -> void:
 	wt.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var s := _first_pole()
 	while s < s0 + CHUNK_LENGTH:
+		if not _pole_ok(s):
+			s += POLE_SPACING
+			continue
+		# Nästa stolpe som står kvar (Betesvägen kan ha tagit en eller två).
+		var nxt := s + POLE_SPACING
+		while not _pole_ok(nxt) and nxt < s + POLE_SPACING * 4.0:
+			nxt += POLE_SPACING
 		var t1 := _pole_transform(s)
-		var t2 := _pole_transform(s + POLE_SPACING)
+		var t2 := _pole_transform(nxt)
 		for p in ENV.POLE_ATTACH:
 			var a: Vector3 = t1 * p
 			var b: Vector3 = t2 * p
@@ -314,6 +362,12 @@ func _wire(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
 
 # ---------------------------------------------------------------- elstolpar
 
+## Står elstolpen vid s utanför Betesvägen?
+static func _pole_ok(s: float) -> bool:
+	var ai := ALLEY.at(s)
+	return ai < 0 or not ALLEY.in_corridor(ai, s, POLE_LAT, 1.2)
+
+
 func _first_pole() -> float:
 	return ceil(s0 / POLE_SPACING) * POLE_SPACING
 
@@ -328,7 +382,7 @@ func _build_poles() -> void:
 	var xforms: Array[Transform3D] = []
 	var s := _first_pole()
 	while s < s0 + CHUNK_LENGTH:
-		if absf(s - COURSE.FINISH_S) > 8.0:
+		if absf(s - COURSE.FINISH_S) > 8.0 and _pole_ok(s):
 			xforms.append(_pole_transform(s))
 		s += POLE_SPACING
 	if xforms.is_empty():
@@ -428,3 +482,152 @@ static func _ensure_materials() -> void:
 	rail.set_shader_parameter("toon_specular", 0.6)
 	_mats["rail"] = rail
 	_mats["wire"] = _toon(Color(0.15, 0.14, 0.17), Color(), 0.0, 0.08, 0.0)
+	# Betesvägen: varm jordväg, och allt trä/hö i en mesh med hörnfärger.
+	_mats["dirt"] = _toon(Color(0.60, 0.50, 0.37), Color(0.50, 0.42, 0.32), 0.55, 0.45, 0.12)
+	var vc := _toon(Color.WHITE, Color(), 0.0, 0.08, 0.05)
+	vc.set_shader_parameter("use_vertex_color", true)
+	vc.set_shader_parameter("rim_strength", 0.2)
+	_mats["vc"] = vc
+
+
+# ---------------------------------------------------------------- Betesvägen (alley.gd)
+
+## Jordvägen: ett band på grusvägens höjd, från vägkanten och ut (inte över asfalten).
+func _build_track() -> void:
+	var a0 := maxf(s0, ALLEY.start_s(_aidx))
+	var a1 := minf(s0 + CHUNK_LENGTH, ALLEY.end_s(_aidx))
+	if a1 <= a0:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const COLS := 4
+	var prev: Array = []
+	var s := a0
+	while true:
+		var c := ALLEY.center(_aidx, s)
+		var hw := ALLEY.half(_aidx, s)
+		var g := ALLEY.ground(_aidx, s) + 0.03
+		var l := maxf(c - hw, HALF + 0.05)
+		var r := c + hw
+		var row: Array = []
+		if r > l + 0.2:
+			for k in COLS + 1:
+				var lat := lerpf(l, r, float(k) / COLS)
+				row.append([_sample(s, lat, g), Vector2(lat, s)])
+		if not prev.is_empty() and not row.is_empty():
+			for k in COLS:
+				var q := [prev[k], row[k], prev[k + 1], prev[k + 1], row[k], row[k + 1]]
+				var n: Vector3 = ((prev[k + 1][0] as Vector3) - (prev[k][0] as Vector3)).cross((row[k][0] as Vector3) - (prev[k][0] as Vector3)).normalized()
+				for v in q:
+					st.set_normal(n)
+					st.set_uv(v[1])
+					st.add_vertex(v[0])
+		prev = row
+		if s >= a1:
+			break
+		s = minf(s + 1.0, a1)
+	var mi := MeshInstance3D.new()
+	mi.name = "PastureTrack"
+	mi.mesh = st.commit()
+	mi.material_override = _mats["dirt"]
+	add_child(mi)
+
+
+## Staket längs grusvägen, en lada med höbalar ute på ängen och en skylt vid avfarten –
+## allt i en mesh med hörnfärger (ett ritanrop).
+func _build_pasture() -> void:
+	var parts := []
+	var wood := Color(0.55, 0.40, 0.27)
+	var post := BoxMesh.new()
+	post.size = Vector3(0.11, 1.15, 0.11)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(1.0, 0.07, 0.05)
+	var a0 := maxf(s0, ALLEY.start_s(_aidx) + ALLEY.TURN * 0.55)
+	var a1 := minf(s0 + CHUNK_LENGTH, ALLEY.end_s(_aidx) - ALLEY.TURN * 0.55)
+	for side in [-1.0, 1.0]:
+		var s := ceilf(a0 / 3.0) * 3.0
+		var last: Vector3 = Vector3.INF
+		while s <= a1:
+			var off: float = side * (ALLEY.half(_aidx, s) + 0.45)
+			var lat := ALLEY.center(_aidx, s) + off
+			if lat < HALF + 0.8:
+				last = Vector3.INF
+				s += 3.0
+				continue
+			var base := _sample(s, lat, ALLEY.ground(_aidx, s) - 0.25)
+			parts.append([post, Transform3D(Basis(), base + Vector3.UP * 0.575), wood.darkened(0.1)])
+			if last != Vector3.INF:
+				for h in [0.55, 0.92]:
+					parts.append([rail, _beam(last + Vector3.UP * h, base + Vector3.UP * h), wood])
+			last = base
+			s += 3.0
+	# Ladan och höbalarna ute på ängen, mitt på betesvägen.
+	var barn_s: float = ALLEY.start_s(_aidx) + 36.0
+	if barn_s >= s0 and barn_s < s0 + CHUNK_LENGTH:
+		var lat := ALLEY.center(_aidx, barn_s) + ALLEY.HALF + 7.5
+		var up: PackedVector2Array = _profiles(barn_s)["slope_up"]
+		var base := _sample(barn_s, lat, _prof_h(up, lat) - 0.8)
+		var x: Vector3 = path.right(barn_s)
+		var b := Basis(x, Vector3.UP, x.cross(Vector3.UP)).rotated(Vector3.UP, 0.2)
+		var body := BoxMesh.new()
+		body.size = Vector3(6.0, 4.2, 8.5)
+		var roof := PrismMesh.new()
+		roof.size = Vector3(7.0, 2.2, 9.0)
+		var door := BoxMesh.new()
+		door.size = Vector3(0.06, 2.4, 3.0)
+		parts.append([body, Transform3D(b, base + Vector3.UP * 2.1), Color(0.62, 0.24, 0.17)])
+		parts.append([roof, Transform3D(b, base + Vector3.UP * 5.3), Color(0.38, 0.33, 0.31)])
+		parts.append([door, Transform3D(b, base + b * Vector3(-3.0, 2.0, 0.0)), Color(0.93, 0.88, 0.78)])
+		var bale := CylinderMesh.new()
+		bale.top_radius = 0.6
+		bale.bottom_radius = 0.6
+		bale.height = 1.1
+		bale.radial_segments = 12
+		bale.rings = 1
+		var lying := b * Basis(Vector3.BACK, PI * 0.5)
+		for k in 3:
+			var p := base + b * Vector3(-4.2, 1.4, -3.0 + k * 1.25)
+			parts.append([bale, Transform3D(lying, p), Color(0.86, 0.73, 0.40)])
+		parts.append([bale, Transform3D(lying, base + b * Vector3(-4.2, 2.45, -2.4)), Color(0.86, 0.73, 0.40)])
+	# Skylten vid avfarten: en träpil som pekar in på betesvägen.
+	var sign_s: float = ALLEY.start_s(_aidx) - 7.0
+	if sign_s >= s0 and sign_s < s0 + CHUNK_LENGTH:
+		var x: Vector3 = path.right(sign_s)
+		var b := Basis(x, Vector3.UP, x.cross(Vector3.UP))
+		var base := _sample(sign_s, HALF + 1.4, 0.0)
+		var pole := BoxMesh.new()
+		pole.size = Vector3(0.12, 2.0, 0.12)
+		var board := BoxMesh.new()
+		board.size = Vector3(1.5, 0.45, 0.07)
+		var tip := PrismMesh.new()
+		tip.size = Vector3(0.5, 0.45, 0.07)
+		parts.append([pole, Transform3D(b, base + Vector3.UP * 1.0), wood.darkened(0.15)])
+		parts.append([board, Transform3D(b, base + b * Vector3(0.45, 1.75, 0.0)), Color(0.95, 0.80, 0.42)])
+		parts.append([tip, Transform3D(b * Basis(Vector3.BACK, -PI * 0.5), base + b * Vector3(1.45, 1.75, 0.0)), Color(0.95, 0.80, 0.42)])
+		var label := Label3D.new()
+		label.text = "Betesvägen"
+		label.font_size = 64
+		label.pixel_size = 0.0045
+		label.modulate = Color(0.30, 0.18, 0.10)
+		label.outline_size = 0
+		label.shaded = false
+		label.double_sided = false
+		label.transform = Transform3D(b, base + b * Vector3(0.5, 1.75, 0.05))
+		add_child(label)
+	if parts.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Pasture"
+	mi.mesh = COWS._merge(parts)
+	mi.material_override = _mats["vc"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## En balk från a till b (BoxMesh 1 m lång i x).
+static func _beam(a: Vector3, b: Vector3) -> Transform3D:
+	var d := b - a
+	var x := d.normalized()
+	var z := x.cross(Vector3.UP).normalized()
+	var y := z.cross(x)
+	return Transform3D(Basis(x * d.length(), y, z), (a + b) * 0.5)

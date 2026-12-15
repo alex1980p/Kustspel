@@ -54,6 +54,13 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
 - **Spelflöde:** `game.gd` (grupp `game`): startskärm med banval → åk → mål/game over.
   `finish_run()` avslutar. Rekord sparas per bana i `user://kustskate.cfg`
   (sektion `score` för kusten, `score_<bana>` annars).
+- **Omvägar:** `alley.gd` har en form per bana (statiska variabler, sätts i `_ensure()` från
+  `HARBOR`/`PASTURE`); kustens gränder får inte ändras. Alpvägens "Betesvägar" (4 st, inte vid
+  checkpoints eller skarpa högersvängar): slingrande grusväg ut i betet till höger, klättrar
+  med ängen och över en rundad kulle (flyger i fart). `alpine_chunk.gd` bygger terrängen
+  (8-punktsprofil), jordvägen, staket/lada/skylt (en mesh med hörnfärger) och flyttar
+  elstolpar ur vägen. Hindren i `pasture.gd`: färist (manual), höbal (hoppa/styr runt), bom
+  (huka/hoppa); reglerna `on_rough_ground`, `on_obstacle_hit`, `on_obstacle_passed`.
 - **Checkpoints:** `COURSE.CHECKPOINTS` (400/800/1150 m på båda banorna, före byn/målrakan).
   `game.gd`: tidsgräns = måltiden i proportion till sträckan (+5 %, uppåt till 5 s), poäng
   `checkpoint_points` + `checkpoint_second_points`/sekund kvar; HUD-pill med nedräkning.
@@ -134,7 +141,8 @@ Godot --headless --path . --export-release "Web" build/web/index.html
   `--headless --fixed-fps 60 --path . --script tests/<test>.gd -- [läge]`, skriver PASS/FAIL.
   Viktigast: `test_game`, `test_course`, `test_alpine -- finish|grind|crash|switch|skate|tricks|obstacles`,
   `test_buttons -- --mobile`, `test_menu -- alpine|coast`,
-  `test_checkpoint -- alpine|coast`.
+  `test_checkpoint -- alpine|coast`, `test_pasture`.
+  `render_detour.gd` (env IDX, SHOTS) tar bilder längs en Betesväg.
   `render_menu.gd` (env SCENE) tar bilder av startskärmen, åket och pausmenyn.
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.

@@ -46,7 +46,7 @@ func _physics_process(d: float) -> bool:
 func _finish() -> bool:
 	if step == 0:
 		check(COURSE.LEVEL == "alpine", "banan är alpvägen")
-		check(ALLEY.indices().is_empty(), "inga gränder på alpvägen")
+		check(not ALLEY.indices().is_empty() and ALLEY.WIGGLE > 0.0, "Betesvägar (egen form) på alpvägen")
 		check(p.get("road") == main.get_node("Road"), "spelaren åker på alpvägen")
 		check(main.get_node_or_null("Player/Visual/Board/Skateboard") == null, "ingen skateboard")
 		check(main.find_child("RollerSkates", true, false) != null, "rullskridskor på fötterna")
@@ -391,7 +391,7 @@ func _switch() -> bool:
 	elif step == 1 and t > 1.5:
 		var cs := current_scene
 		check(cs != null and cs.scene_file_path == "res://scenes/AlpineLevel.tscn", "bytte till alpvägen")
-		check(COURSE.LEVEL == "alpine" and ALLEY.indices().is_empty(), "alpvägens värden (inga gränder)")
+		check(COURSE.LEVEL == "alpine" and ALLEY.WIGGLE > 0.0, "alpvägens värden (Betesvägarnas form)")
 		check(int(cs.get_node("Game").state) == 0, "alpvägen visar startskärmen")
 		check(absf(COURSE.FINISH_S - 1500.0) < 0.1, "alpvägens mål vid 1500 m")
 		cs.get_node("Game").call("_switch_level", "res://Main.tscn")

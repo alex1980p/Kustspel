@@ -53,6 +53,7 @@ var _ramps: Array = []     # {kind, s, len, lat, W, parts: [[a0, a1, h0, h1, pow
 var _air_t := -1.0         # tid i luften under pågående flygning
 var _alpine := false
 var _cows: Node            # cows.gd (bara på alpvägen)
+var _pasture: Node         # pasture.gd: Betesvägarnas hinder (bara på alpvägen)
 var _dust: Array[CPUParticles3D] = []
 var _dust_i := 0
 
@@ -80,6 +81,10 @@ func _ready() -> void:
 		_cows.name = "Cows"
 		_cows.setup(_road, _player, _game)
 		add_child(_cows)
+		_pasture = preload("res://scripts/pasture.gd").new()
+		_pasture.name = "Pasture"
+		_pasture.setup(_road, _player, _game)
+		add_child(_pasture)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = SPLASH_SOUND
 	_sound.bus = "Sfx" if AudioServer.get_bus_index("Sfx") >= 0 else "Master"
@@ -90,7 +95,8 @@ func _ready() -> void:
 
 ## Står en ko rakt fram (alpine_tricks.gd hoppar då högre)?
 func cow_ahead(s: float, lat: float, dist: float) -> bool:
-	return _cows != null and _cows.cow_ahead(s, lat, dist)
+	return (_cows != null and _cows.cow_ahead(s, lat, dist)) \
+			or (_pasture != null and _pasture.obstacle_ahead(s, lat, dist))
 
 
 func _on_took_off() -> void:
@@ -212,6 +218,8 @@ func _clear() -> void:
 		list.clear()
 	if _cows:
 		_cows.reset()
+	if _pasture:
+		_pasture.reset()
 	_alleys_done.clear()
 	_next_s = START_S
 
@@ -224,6 +232,10 @@ func _place_ahead(ps: float) -> void:
 	for idx in ALLEY.indices():
 		var part: int = _alleys_done.get(idx, 0)
 		if part < 3 and ps > ALLEY.start_s(idx) - 160.0:
+			if _alpine:
+				_alleys_done[idx] = 3          # Betesvägen: färist, höbal och bom (pasture.gd)
+				_pasture.place(idx)
+				break
 			_alleys_done[idx] = part + 1
 			_place_alley(idx, part)
 			break
