@@ -20,9 +20,12 @@ const RC := preload("res://scripts/road_chunk.gd")
 const COURSE := preload("res://scripts/course.gd")
 const PREVIEW_CHUNKS := [7, 11, 12, 16, 17, 20, 21, 26]   ## gränder, byn, hamnen, bryggan
 const BUILD_BUDGET_USEC := 6000                            ## byggtid per bildruta på startskärmen
+## Rutnätets skala: så litet att allt hamnar inom en pixel och inte syns på startskärmen
+## (shadern kompileras ändå, eftersom modellerna ritas).
+const RIG_SCALE := 0.0001
 ## Billboards utan "keep scale" ritas i full storlek hur små vi än gör dem: de läggs så här långt
-## bort (i riggens krympta mått = några hundra meter framför kameran) så att de bara blir en prick.
-const FAR_Z := -100000.0
+## bort (i riggens krympta mått = 400 m framför kameran) så att de bara blir en prick.
+const FAR_Z := -400.0 / RIG_SCALE
 
 var _scene: Node
 var _vp: SubViewport
@@ -43,12 +46,12 @@ var _late_particles: Array = []   # partiklar från vägbitarna som byggs i för
 func start(scene: Node, game_camera: Camera3D) -> void:
 	_scene = scene
 	# Ritas i själva spelbilden (samma miljö, ljus och skuggor = exakt samma shadervarianter),
-	# som ett pyttelitet rutnät precis framför kameran: några pixlar stort under startskärmen.
+	# som ett pyttelitet rutnät precis framför kameran: mindre än en pixel, så det syns inte.
 	_vp = SubViewport.new()      # (bara som "igång"-flagga)
 	_rig = Node3D.new()
 	_rig.process_mode = Node.PROCESS_MODE_ALWAYS    # partiklarna sprutar även när spelet är pausat
 	_rig.position = Vector3(0.0, 0.0, -0.3)
-	_rig.scale = Vector3.ONE * 0.004
+	_rig.scale = Vector3.ONE * RIG_SCALE
 	game_camera.add_child(_rig)
 	var omni := OmniLight3D.new()            # ger även varianterna för Flow-ljuset runt brädan
 	omni.omni_range = 0.05

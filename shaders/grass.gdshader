@@ -39,6 +39,9 @@ void vertex() {
 	float bend = (gust * 0.85 + flutter * 0.25) * wind_strength * h * h;
 	vec3 disp = vec3(wind_dir.x, 0.0, wind_dir.y) * bend;
 	disp.y = -bend * bend * 1.2;   // böjda strån blir lite kortare
+	// Pyttesmå kopior (shader-uppvärmningen) svajar inte: vinden räknas i meter och skulle
+	// annars rita långa streck över bilden. Vanligt gräs (skala långt över 0.05) påverkas inte.
+	disp *= clamp(length(MODEL_MATRIX[1].xyz) * 20.0, 0.0, 1.0);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(disp, 0.0)).xyz;
 	world_pos = wp + disp;
 	// Normalen pekar uppåt så att gräset belyses som marken (inga ljusa/mörka strån).

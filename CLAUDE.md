@@ -144,6 +144,8 @@ Godot --headless --path . --export-release "Web" build/web/index.html
   `test_checkpoint -- alpine|coast`, `test_pasture`.
   `render_detour.gd` (env IDX, SHOTS) tar bilder längs en Betesväg.
   `render_menu.gd` (env SCENE) tar bilder av startskärmen, åket och pausmenyn.
+  `render_warmup.gd` (env SCENE) tar bilder av startskärmen medan shaders förbereds
+  (rutnätet i `shader_warmup.gd` ska vara osynligt, under en pixel).
   `render_alp.gd` (env SHOTS, FAST, SCENE, HIDE) sparar skärmbilder; `render_pose.gd` (env POSES,
   OUTFIT) visar en rörelse utan bana; `bench.gd` mäter FPS.
 - Efter tester: ta bort `~/Library/Application Support/Godot/app_userdata/Kustspel/{kustskate,prestanda}.cfg`.
