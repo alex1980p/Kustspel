@@ -411,7 +411,10 @@ func _build_crash_ground(s0: float) -> void:
 		var mid_s := a + seg * 0.5
 		var in_alley := alley_idx >= 0 and mid_s > alley_idx * ALLEY.CHUNK + ALLEY.FORK \
 				and mid_s < alley_idx * ALLEY.CHUNK + ALLEY.MERGE
-		if in_alley:
+		if in_alley and alpine_tricks != null:
+			# Betesvägen: ängens egen krockyta (alpine_chunk.gd) tar emot; ingen osynlig kant.
+			seg_boxes = [boxes[0], boxes[1], boxes[2]]
+		elif in_alley:
 			# Gränden: kullerstenarna (på sin höjd) i stället för den osynliga kanten mot slänten.
 			var gh: float = ALLEY.ground(alley_idx, mid_s)
 			seg_boxes = [boxes[0], boxes[1], boxes[2],

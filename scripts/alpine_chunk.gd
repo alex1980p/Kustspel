@@ -13,6 +13,7 @@ extends Node3D
 ##            heldragna vita kantlinjer och streckad gul mittlinje.
 ##   höger:   bergsidan. Grus, gräsren med elstolpar och en slänt som stiger upp mot klipporna.
 
+const RAGDOLL := preload("res://scripts/ragdoll.gd")
 const RC := preload("res://scripts/road_chunk.gd")
 const COURSE := preload("res://scripts/course.gd")
 const ENV := preload("res://scripts/env_library.gd")
@@ -69,6 +70,7 @@ func setup(idx: int, road_path, start_s: float, defer := false) -> void:
 	if _aidx >= 0:
 		_jobs.append(_build_track)
 		_jobs.append(_build_pasture)
+		_jobs.append(_build_crash_body)
 	if _has_finish():
 		_jobs.append(_place_finish)
 	if defer:
@@ -245,6 +247,24 @@ func _terrain_surface(key: String) -> void:
 		st.generate_tangents()
 	st.commit(_terrain)
 	_terrain.surface_set_material(_terrain.get_surface_count() - 1, _mats[key])
+
+
+## Betesvägens vägbitar: terrängen får en krockyta som bara ragdollen och den lossbrutna
+## bommen känner (kraschmarkens lager). Vid en vurpa på Betesvägen landar kroppen då på ängen,
+## även när den flyger av grusvägen (player.gd bygger annars bara en låda längs stora vägen).
+func _build_crash_body() -> void:
+	var body := StaticBody3D.new()
+	body.name = "CrashTerrain"
+	body.collision_layer = RAGDOLL.GROUND_LAYER
+	body.collision_mask = 0
+	var mat := PhysicsMaterial.new()
+	mat.friction = 0.9
+	mat.bounce = 0.05
+	body.physics_material_override = mat
+	var cs := CollisionShape3D.new()
+	cs.shape = _terrain.create_trimesh_shape()
+	body.add_child(cs)
+	add_child(body)
 
 
 # ---------------------------------------------------------------- räcke och ledningar

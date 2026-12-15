@@ -60,7 +60,10 @@ build/web/             Webbexporten (gitignorerad; kopieras till grenen gh-pages
   med ängen och över en rundad kulle (flyger i fart). `alpine_chunk.gd` bygger terrängen
   (8-punktsprofil), jordvägen, staket/lada/skylt (en mesh med hörnfärger) och flyttar
   elstolpar ur vägen. Hindren i `pasture.gd`: färist (manual), höbal (hoppa/styr runt), bom
-  (huka/hoppa); reglerna `on_rough_ground`, `on_obstacle_hit`, `on_obstacle_passed`.
+  (huka/hoppa); reglerna `on_rough_ground`, `on_obstacle_crash`, `on_obstacle_passed`.
+  Rakt in i balen eller bommen = vurpa (ragdoll); balen har en krockyta, bommen bryts loss
+  (RigidBody) och flyger iväg. Betesvägens vägbitar får terrängens krockyta på kraschmarkens
+  lager (`_build_crash_body`), så kroppen landar på ängen.
 - **Checkpoints:** `COURSE.CHECKPOINTS` (400/800/1150 m på båda banorna, före byn/målrakan).
   `game.gd`: tidsgräns = måltiden i proportion till sträckan (+5 %, uppåt till 5 s), poäng
   `checkpoint_points` + `checkpoint_second_points`/sekund kvar; HUD-pill med nedräkning.
@@ -126,7 +129,8 @@ oskuggade, utan skuggor – för 60 FPS på mobil.
 - Inget får sluta tvärt i bild: kulisser, remsor och horisont ska tona eller fortsätta.
 - Undvik synlig upprepning (variation, spegling, ringar i stället för enstaka kopior).
 - Mobilen är huvudmålet: stående läge, få draw calls, inga skuggor på bakgrunder.
-- Hinder får inte orsaka vurpor eller blockera hela vägen.
+- Hinder får inte orsaka vurpor eller blockera hela vägen. Undantag (användarens önskan):
+  höbalen och bommen på Betesvägarna fäller en om man åker rakt in.
 
 ## Köra och testa
 

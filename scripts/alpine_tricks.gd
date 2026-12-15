@@ -294,7 +294,7 @@ func on_obstacle_passed(move: String, points: float) -> void:
 	_award(move, points, true)
 
 
-## Rakt in i ett hinder (ko, höbal, bom): snubbla (ingen vurpa), tappa farten, kombon bryts.
+## Rakt in i en ko: snubbla (ingen vurpa), tappa farten, kombon bryts.
 func on_obstacle_hit(message: String) -> void:
 	var p = _player
 	if not p.active or p.is_crashed:
@@ -311,6 +311,20 @@ func on_obstacle_hit(message: String) -> void:
 	if _game and _game.has_method("trick_failed"):
 		_game.trick_failed(message)
 	_enter(State.RIDE)
+
+
+## Rakt in i höbalen eller bommen: en riktig vurpa (ragdoll). side = åt vilket håll man faller.
+func on_obstacle_crash(side: float) -> void:
+	var p = _player
+	if not p.active or p.is_crashed or not p.crash_enabled:
+		return
+	spin = 0.0
+	_pending = {}
+	_shortcut = false
+	balance = 0.0
+	slide_meter = 0.0
+	_enter(State.RIDE)
+	p._crash(side)
 
 
 ## En ko passerades tätt (inom ett par meter): över den i luften eller runt den i en sladd.
